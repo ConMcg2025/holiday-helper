@@ -1,24 +1,46 @@
-import { APITester } from "./APITester";
-import "./index.css";
+import { Routes, Route, Navigate } from "react-router";
 
-import logo from "./logo.svg";
-import reactLogo from "./react.svg";
+import Layout from "./components/Layout";
 
-export function App() {
-  return (
-    <div className="app">
-      <div className="logo-container">
-        <img src={logo} alt="Bun Logo" className="logo bun-logo" />
-        <img src={reactLogo} alt="React Logo" className="logo react-logo" />
-      </div>
+import LoginPage from "./pages/LoginPage";
+import Dashboard from "./pages/Dashboard";
+import HolidayBalance from "./pages/HolidayBalance";
+import HolidayRequests from "./pages/HolidayRequests";
 
-      <h1>Bun + React</h1>
-      <p>
-        Edit <code>src/App.tsx</code> and save to test HMR
-      </p>
-      <APITester />
-    </div>
-  );
+function App() {
+    return (
+        <Routes>
+            <Route path="/login" element={<LoginPage />} />
+
+            {/* All the pages share the same layout */}
+            <Route element={<Layout />}>
+                <Route
+                    path="/"
+                    element={<Navigate to="/dashboard" replace />}
+                />
+
+                <Route
+                    path="/dashboard"
+                    element={<Dashboard />}
+                />
+
+                <Route
+                    path="/holiday-balance"
+                    element={<HolidayBalance />}
+                />
+
+                <Route
+                    path="/holiday-requests"
+                    element={<HolidayRequests />}
+                />
+            </Route>
+
+            <Route
+                path="*"
+                element={<h1>404 - Page Not Found</h1>}
+            />
+        </Routes>
+    );
 }
 
 export default App;
