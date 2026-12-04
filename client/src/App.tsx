@@ -6,13 +6,13 @@ import LoginPage from "./pages/LoginPage";
 import Dashboard from "./pages/Dashboard";
 import HolidayBalance from "./pages/HolidayBalance";
 import HolidayRequests from "./pages/HolidayRequests";
+import CalendarPage from "./pages/CalendarPage";
 
 function App() {
     return (
         <Routes>
             <Route path="/login" element={<LoginPage />} />
-
-            {/* All the pages share the same layout */}
+            
             <Route element={<Layout />}>
                 <Route
                     path="/"
@@ -32,6 +32,11 @@ function App() {
                 <Route
                     path="/holiday-requests"
                     element={<HolidayRequests />}
+                />
+
+                <Route
+                    path="/calendar"
+                    element={<CalendarPage />}
                 />
             </Route>
 
