@@ -1,6 +1,5 @@
 import { Outlet, useLocation, Link } from "react-router";
 import Sidebar from "./Sidebar";
-
 function Layout() {
     const location = useLocation();
 
@@ -28,10 +27,10 @@ function Layout() {
                     </div>
 
                     <div className="user-menu">
-                        <div className="user-avatar">U</div>
+                        <div className="user-avatar">𓁷</div>
 
                         <div className="user-details">
-                            <strong>Example User</strong>
+                            <strong>Fake User</strong>
                             <span>Employee</span>
                         </div>
 

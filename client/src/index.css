@@ -988,7 +988,6 @@ a {
   font-size: 10px;
 }
 
-/* Make summary cards clickable */
 .summary-card-button {
   width: 100%;
   appearance: none;
@@ -1148,7 +1147,6 @@ a {
 }
 
 /* MULTI-DAY CALENDAR EVENTS */
-
 /* Make each event segment (fully) touch the next calendar day. */
 .calendar-day-events {
   gap: 3px;
@@ -1213,5 +1211,728 @@ a {
     font-size: 8px;
   }
 }
+
+/* ACCOUNTANT WORKSPACE */
+.accountant-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.accountant-intro, .accountant-page-heading, .accountant-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.accountant-intro h2, .accountant-page-heading h2 {
+  margin: 5px 0 7px;
+  font-family: 'Manrope', sans-serif;
+  font-size: 25px;
+}
+
+.muted-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.demo-note {
+  border-radius: 20px;
+  padding: 7px 11px;
+  background: #f1f4f7;
+  color: #647383;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.accountant-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.accountant-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.accountant-stat-card > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.accountant-stat-card strong {
+  color: var(--navy);
+  font-family: 'Manrope', sans-serif;
+  font-size: 30px;
+}
+
+.accountant-stat-card small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.warning-stat strong {
+  color: #a66a32;
+}
+
+.accountant-panel {
+  padding: 22px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.accountant-panel-heading {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.accountant-panel-heading h3 {
+  margin: 4px 0 0;
+  font-family: 'Manrope', sans-serif;
+  font-size: 17px;
+}
+
+.text-link {
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.accountant-action-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.accountant-action-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.accountant-action-row > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.accountant-action-row strong {
+  font-size: 13px;
+}
+
+.accountant-action-row small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+}
+
+.pending-dot {
+  background: #d69a37;
+}
+
+.warning-dot {
+  background: #b96d4c;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pending-pill {
+  color: #95631e;
+  background: #fbf1dd;
+}
+
+.approved-pill {
+  color: #357451;
+  background: #e8f4ed;
+}
+
+.declined-pill {
+  color: #a34c4c;
+  background: #f8eaea;
+}
+
+.accountant-filter-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-button {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: white;
+  color: #5d6c7b;
+  padding: 8px 15px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.filter-button.selected {
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
+}
+
+.accountant-request-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.accountant-request-card {
+  padding: 19px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: white;
+}
+
+.request-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.request-type {
+  color: var(--blue);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
+
+.accountant-request-card h3 {
+  margin: 13px 0 6px;
+  font-family: 'Manrope', sans-serif;
+  font-size: 16px;
+}
+
+.accountant-request-card > p {
+  min-height: 38px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.request-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: #657383;
+  font-size: 11px;
+}
+
+.request-meta strong {
+  color: var(--text);
+}
+
+.request-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.action-button {
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 12px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.approve-button {
+  background: #e8f4ed;
+  color: #357451;
+}
+
+.decline-button {
+  background: #f8eaea;
+  color: #a34c4c;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.accountant-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+
+.accountant-table th {
+  padding: 12px 10px;
+  color: var(--muted);
+  background: #f8fafb;
+  font-size: 10px;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+
+.accountant-table td {
+  padding: 15px 10px;
+  border-bottom: 1px solid var(--border);
+  color: #526171;
+  vertical-align: middle;
+}
+
+.accountant-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.accountant-table td strong, .accountant-table td small {
+  display: block;
+}
+
+.accountant-table td strong {
+  color: var(--text);
+  margin-bottom: 5px;
+}
+
+.accountant-table td small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.accountant-history-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.history-item {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 18px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-item:first-child {
+  padding-top: 0;
+}
+
+.history-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.history-date {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.history-content strong {
+  font-size: 13px;
+}
+
+.history-content p {
+  margin: 6px 0;
+  color: #657383;
+  font-size: 12px;
+}
+
+.history-content small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+@media (max-width: 1000px) {
+  .accountant-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .accountant-request-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .accountant-stat-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .accountant-panel {
+    padding: 15px;
+  }
+
+  .accountant-intro, .accountant-page-heading {
+    flex-direction: column;
+  }
+
+  .history-item {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .accountant-action-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+
+/* --------------------------------
+   EXPIRING HOLIDAY - RED WARNING
+-------------------------------- */
+
+.warning-stat strong {
+  color: #c62828;
+}
+
+.warning-stat {
+  border-color: #efc4c4;
+}
+
+.warning-stat small {
+  color: #a32626;
+}
+
+.expiry-date-warning {
+  color: #c62828;
+  font-weight: 700;
+}
+
+
+/* --------------------------------
+   REQUEST DECLINE COMMENTS
+-------------------------------- */
+
+.request-decision {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.request-decision label {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.request-decision textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.request-decision textarea:focus {
+  outline: 2px solid rgba(220, 55, 55, .18);
+  border-color: #c83e3e;
+}
+
+.comment-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 11px;
+}
+
+.decline-comment-display {
+  margin-top: 15px;
+  padding: 12px 13px;
+  border-left: 3px solid #c83e3e;
+  border-radius: 6px;
+  background: #fff5f5;
+}
+
+.decline-comment-display strong {
+  color: #a32626;
+  font-size: 11px;
+}
+
+.decline-comment-display p {
+  margin: 5px 0 0;
+  color: #6e3333;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+
+/* --------------------------------
+   EMPLOYEE PAGE TABS
+-------------------------------- */
+
+.employee-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.employee-tab {
+  padding: 11px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.employee-tab.active {
+  border-bottom-color: var(--blue);
+  color: var(--navy);
+}
+
+
+/* --------------------------------
+   YEAR PLANNER
+-------------------------------- */
+
+.year-planner {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #fff;
+}
+
+.planner-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.planner-heading h3 {
+  margin: 4px 0 6px;
+  color: var(--navy);
+  font-size: 18px;
+}
+
+.planner-heading .muted-text {
+  margin: 0;
+}
+
+.planner-months {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 3px 2px 12px;
+}
+
+.planner-month {
+  flex: 0 0 auto;
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+  background: #f8fafb;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.planner-month.active {
+  border-color: #2c9b50;
+  color: white;
+  background: #2c9b50;
+}
+
+.planner-table-scroll {
+  width: 100%;
+  overflow: auto;
+  border: 1px solid #cbd3dc;
+  border-radius: 7px;
+}
+
+.year-planner-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 10px;
+}
+
+.year-planner-table th,
+.year-planner-table td {
+  width: 31px;
+  min-width: 31px;
+  height: 32px;
+  padding: 0;
+  border-right: 1px solid #d6dce2;
+  border-bottom: 1px solid #d6dce2;
+  text-align: center;
+}
+
+.year-planner-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 34px;
+  color: #17334e;
+  background: #dce9ff;
+  font-weight: 700;
+}
+
+.year-planner-table .planner-name-column {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  width: 170px;
+  min-width: 170px;
+  padding-left: 11px;
+  text-align: left;
+}
+
+.year-planner-table .planner-employee-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 170px;
+  min-width: 170px;
+  padding: 0 10px;
+  overflow: hidden;
+  color: #26384a;
+  background: #fff;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.year-planner-table .planner-department-row th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  height: 30px;
+  padding: 0 11px;
+  color: #17334e;
+  background: #4c83e8;
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+}
+
+
+/* Normal working days */
+
+.year-planner-table .planner-cell {
+  color: #1e5630;
+  background: #fff;
+  font-weight: 700;
+}
+
+
+/* Weekends */
+
+.year-planner-table .planner-cell.weekend {
+  background: #e1e1e1;
+}
+
+
+/* Days that do not exist in the selected month */
+
+.year-planner-table .planner-cell.invalid,
+.year-planner-table thead th.empty-day {
+  color: transparent;
+  background: #f1f2f3;
+}
+
+
+/* Approved vacation */
+
+.year-planner-table .planner-cell.leave-f {
+  color: #14552a;
+  background: #9af09a;
+}
+
+
+/* Planner legend */
+
+.planner-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 13px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.planner-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #cbd3dc;
+  border-radius: 3px;
+}
+
+.legend-holiday {
+  background: #9af09a;
+}
+
+.legend-weekend {
+  background: #e1e1e1;
+}
+
+
+/* Smaller screens */
+
+@media (max-width: 700px) {
+  .year-planner {
+    padding: 12px;
+  }
+
+  .planner-heading {
+    flex-direction: column;
+  }
+
+  .year-planner-table .planner-name-column,
+  .year-planner-table .planner-employee-name {
+    width: 135px;
+    min-width: 135px;
+  }
+}
+
+
 
 
