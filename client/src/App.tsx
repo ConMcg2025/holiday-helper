@@ -8,21 +8,26 @@ import HolidayBalance from "./pages/HolidayBalance";
 import HolidayRequests from "./pages/HolidayRequests";
 import CalendarPage from "./pages/CalendarPage";
 
+import AccountantLayout from "./components/AccountantLayout";
+import AccountantDashboard from "./pages/accountant/AccountantDashboard";
+import AccountantRequests from "./pages/accountant/AccountantRequests";
+import AccountantEmployees from "./pages/accountant/AccountantEmployees";
+import AccountantResources from "./pages/accountant/AccountantResources";
+import AccountantHistory from "./pages/accountant/AccountantHistory";
+
 function App() {
     return (
         <Routes>
             <Route path="/login" element={<LoginPage />} />
-            
+
+            {/* Employee pages */}
             <Route element={<Layout />}>
                 <Route
                     path="/"
                     element={<Navigate to="/dashboard" replace />}
                 />
 
-                <Route
-                    path="/dashboard"
-                    element={<Dashboard />}
-                />
+                <Route path="/dashboard" element={<Dashboard />} />
 
                 <Route
                     path="/holiday-balance"
@@ -34,10 +39,17 @@ function App() {
                     element={<HolidayRequests />}
                 />
 
-                <Route
-                    path="/calendar"
-                    element={<CalendarPage />}
-                />
+                <Route path="/calendar" element={<CalendarPage />} />
+            </Route>
+
+            {/* Accountant */}
+            <Route path="/accountant" element={<AccountantLayout />}>
+                <Route index element={<AccountantDashboard />} />
+                <Route path="requests" element={<AccountantRequests />} />
+                <Route path="employees" element={<AccountantEmployees />} />
+                <Route path="resources" element={<AccountantResources />} />
+                <Route path="history" element={<AccountantHistory />} />
+                <Route path="calendar" element={<CalendarPage accountantView />}/>
             </Route>
 
             <Route

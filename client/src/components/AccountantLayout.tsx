@@ -1,40 +1,38 @@
-import { Outlet, useLocation, Link } from "react-router";
-import Sidebar from "./Sidebar";
+import {Link, Outlet, useLocation} from "react-router";
+import AccountantSidebar from "./AccountantSidebar";
 
-function Layout() {
+const pageTitles: Record<string, string> = {
+    "/accountant": "Quick overview",
+    "/accountant/requests": "Holiday requests",
+    "/accountant/employees": "Employees",
+    "/accountant/resources": "Expiring holiday",
+    "/accountant/history": "Activity history",
+    "/accountant/calendar": "Holiday calendar",
+};
+
+function AccountantLayout() {
     const location = useLocation();
-
-    const pageTitles: Record<string, string> = {
-        "/dashboard": "Dashboard",
-        "/holiday-balance": "My holiday balance",
-        "/holiday-requests": "My holiday requests",
-        "/calendar": "Holiday calendar",
-    };
-
-    const currentTitle =
-        pageTitles[location.pathname] ?? "Holiday Helper";
+    const title = pageTitles[location.pathname] ?? "Accountant workspace";
 
     return (
         <div className="app-layout">
-            <Sidebar />
+            <AccountantSidebar/>
 
             <div className="main-area">
                 <header className="topbar">
                     <div>
                         <span className="topbar-subtitle">
-                            HOLIDAY HELPER
+                            HOLIDAY HELPER · ACCOUNTANT
                         </span>
-                        <h1>{currentTitle}</h1>
+                        <h1>{title}</h1>
                     </div>
 
                     <div className="user-menu">
-                        <div className="user-avatar">U</div>
-
+                        <div className="user-avatar">𓁷</div>
                         <div className="user-details">
-                            <strong>Example User</strong>
-                            <span>Employee</span>
+                            <strong>Fake Accountant</strong>
+                            <span>Accountant</span>
                         </div>
-
                         <Link to="/login" className="logout-link">
                             Log out
                         </Link>
@@ -42,7 +40,7 @@ function Layout() {
                 </header>
 
                 <main className="page-content">
-                    <Outlet />
+                    <Outlet/>
                 </main>
 
                 <footer className="app-footer">
@@ -53,5 +51,4 @@ function Layout() {
         </div>
     );
 }
-
-export default Layout;
+export default AccountantLayout;

@@ -1,5 +1,4 @@
 import { NavLink } from "react-router";
-
 function Sidebar() {
     return (
         <aside className="sidebar">

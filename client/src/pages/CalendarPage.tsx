@@ -172,9 +172,12 @@ function createSampleEvents(): CalendarEvent[] {
     ];
 }
 
-function CalendarPage() {
-    const [view, setView] = useState<CalendarView>("company");
+type CalendarPageProps = {
+    accountantView?: boolean;
+};
 
+function CalendarPage({ accountantView = false }: CalendarPageProps) {
+    const [view, setView] = useState<CalendarView>("company");
     const [currentDate, setCurrentDate] = useState(new Date());
 
     const [selectedDate, setSelectedDate] = useState(
@@ -367,6 +370,7 @@ function CalendarPage() {
             </div>
 
             {/* Calendar tabs */}
+
             <div className="calendar-tabs">
                 <button
                     type="button"
@@ -383,21 +387,24 @@ function CalendarPage() {
                     Company calendar
                 </button>
 
-                <button
-                    type="button"
-                    className={
-                        view === "personal"
-                            ? "calendar-tab active"
-                            : "calendar-tab"
-                    }
-                    onClick={() => {
-                        setView("personal");
-                        setSummaryListType(null);
-                    }}
-                >
-                    My calendar
-                </button>
+                {!accountantView && (
+                    <button
+                        type="button"
+                        className={
+                            view === "personal"
+                                ? "calendar-tab active"
+                                : "calendar-tab"
+                        }
+                        onClick={() => {
+                            setView("personal");
+                            setSummaryListType(null);
+                        }}
+                    >
+                        My calendar
+                    </button>
+                )}
             </div>
+
 
             {/* Company summary */}
             {view === "company" && (
@@ -419,7 +426,6 @@ function CalendarPage() {
                     <div className="summary-card">
                         <span>Total employees</span>
                         <strong>{EMPLOYEE_COUNT}</strong>
-                        <small>Example employee count</small>
                     </div>
                 </div>
             )}
