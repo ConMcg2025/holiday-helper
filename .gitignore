@@ -480,3 +480,10 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Local development configuration
+/server/API/appsettings.Development.json
+
+# Local environment files
+/server/API/.env
+/server/API/.env.local
