@@ -1,30 +1,19 @@
 import {Link, Outlet, useLocation} from "react-router";
 import AccountantSidebar from "./AccountantSidebar";
+import BrandLogo from "./BrandLogo";
 
-const pageTitles: Record<string, string> = {
-    "/accountant": "Quick overview",
-    "/accountant/requests": "Holiday requests",
-    "/accountant/employees": "Employees",
-    "/accountant/resources": "Expiring holiday",
-    "/accountant/history": "Activity history",
-    "/accountant/calendar": "Holiday calendar",
-};
 
 function AccountantLayout() {
-    const location = useLocation();
-    const title = pageTitles[location.pathname] ?? "Accountant workspace";
-
     return (
         <div className="app-layout">
             <AccountantSidebar/>
 
             <div className="main-area">
                 <header className="topbar">
-                    <div>
-                        <span className="topbar-subtitle">
-                            HOLIDAY HELPER · ACCOUNTANT
-                        </span>
-                        <h1>{title}</h1>
+                    <div className="page-header">
+                        <div className="page-header-brand">
+                            <BrandLogo />
+                        </div>
                     </div>
 
                     <div className="user-menu">

@@ -1,29 +1,17 @@
 import { Outlet, useLocation, Link } from "react-router";
 import Sidebar from "./Sidebar";
+import BrandLogo from "./BrandLogo";
 function Layout() {
-    const location = useLocation();
-
-    const pageTitles: Record<string, string> = {
-        "/dashboard": "Dashboard",
-        "/holiday-balance": "My holiday balance",
-        "/holiday-requests": "My holiday requests",
-        "/calendar": "Holiday calendar",
-    };
-
-    const currentTitle =
-        pageTitles[location.pathname] ?? "Holiday Helper";
-
     return (
         <div className="app-layout">
             <Sidebar />
 
             <div className="main-area">
                 <header className="topbar">
-                    <div>
-                        <span className="topbar-subtitle">
-                            HOLIDAY HELPER
-                        </span>
-                        <h1>{currentTitle}</h1>
+                    <div className="page-header">
+                        <div className="page-header-brand">
+                            <BrandLogo />
+                        </div>
                     </div>
 
                     <div className="user-menu">

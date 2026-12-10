@@ -285,9 +285,10 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
 
     function handleSummaryCardClick(type: SummaryEventType) {
         const matchingEvents = getSummaryEvents(type);
+        const event = matchingEvents[0];
 
-        if (matchingEvents.length === 1) {
-            selectSummaryEvent(matchingEvents[0]);
+        if (matchingEvents.length === 1 && event) {
+            selectSummaryEvent(event);
             return;
         }
 

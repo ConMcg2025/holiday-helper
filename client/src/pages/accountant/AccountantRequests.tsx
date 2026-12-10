@@ -112,7 +112,7 @@ function AccountantRequests() {
         <div className="accountant-page">
             <div className="accountant-page-heading">
                 <div>
-                    <p className="eyebrow">DECISION QUEUE</p>
+                    <p className="eyebrow">PENDING REQUESTS</p>
                     <h2>Requests</h2>
                     <p className="muted-text">
                         Review holiday requests and transfer requests

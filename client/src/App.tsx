@@ -15,6 +15,13 @@ import AccountantEmployees from "./pages/accountant/AccountantEmployees";
 import AccountantResources from "./pages/accountant/AccountantResources";
 import AccountantHistory from "./pages/accountant/AccountantHistory";
 
+import AdminLayout from "./components/AdminLayout";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminUsers from "./pages/admin/AdminUsers";
+import AdminSchedules from "./pages/admin/AdminSchedules";
+import AdminCompanyCalendar from "./pages/admin/AdminCompanyCalendar";
+import AdminRules from "./pages/admin/AdminRules";
+
 function App() {
     return (
         <Routes>
@@ -50,6 +57,15 @@ function App() {
                 <Route path="resources" element={<AccountantResources />} />
                 <Route path="history" element={<AccountantHistory />} />
                 <Route path="calendar" element={<CalendarPage accountantView />}/>
+            </Route>
+
+            {/* Admin / System Owner */}
+            <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<AdminDashboard />} />
+                <Route path="users" element={<AdminUsers />} />
+                <Route path="schedules" element={<AdminSchedules />} />
+                <Route path="company-calendar" element={<AdminCompanyCalendar />} />
+                <Route path="rules" element={<AdminRules />} />
             </Route>
 
             <Route

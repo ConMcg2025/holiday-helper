@@ -1,4 +1,6 @@
+
 import { useState } from "react";
+import windBanner from "../assets/logos/bewind-cover.jpeg";
 
 function LoginPage() {
     const [email, setEmail] = useState("");
@@ -7,41 +9,31 @@ function LoginPage() {
     function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        // Authentication will be connected to the backend later (for now, "logins" are just logged) 
+        // Authentication will be connected to the backend later.
         console.log("Login submitted", { email, password });
     }
 
+
     return (
         <div className="login-page">
-            <div className="login-decoration">
-                <div className="login-decoration-content">
-                    <div className="login-logo-placeholder">
-                        LOGO
-                    </div>
 
-                    <h1>HOLIDAY HELPER</h1>
-
-                    <p>
-                        Holiday management made simple!
-                        Keep track of your holiday balance,
-                        requests and planned time off
-                    </p>
-
-                    <div className="decoration-line" />
-
-                    <span>BUSINESS ESBJERG</span>
-                </div>
+            {/* Full-width Business Esbjerg banner */}
+            <div className="login-hero">
+                <img
+                    src={windBanner}
+                    alt="Business Esbjerg wind energy"
+                    className="login-banner"
+                />
+                <div className="login-hero-overlay" />
             </div>
 
-            <div className="login-main">
-                <div className="login-card">
-                    <div className="login-mobile-logo">
-                        LOGO
-                    </div>
+            {/* Login section */}
+            <main className="login-main">
+                <div className="login-content">
 
-                    <span className="eyebrow">
-                        EMPLOYEE PORTAL
-                    </span>
+                <span className="eyebrow">
+                    EMPLOYEE PORTAL
+                </span>
 
                     <h2>Welcome back</h2>
 
@@ -76,7 +68,7 @@ function LoginPage() {
                             <input
                                 id="password"
                                 type="password"
-                                placeholder="Enter your password"
+                                placeholder="Please enter your password"
                                 value={password}
                                 onChange={(event) =>
                                     setPassword(event.target.value)
@@ -97,10 +89,10 @@ function LoginPage() {
                     </p>
                 </div>
 
-                <div className="login-footer">
+                <footer className="login-footer">
                     © Business Esbjerg · Holiday Helper
-                </div>
-            </div>
+                </footer>
+            </main>
         </div>
     );
 }
