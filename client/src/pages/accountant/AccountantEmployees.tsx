@@ -33,7 +33,7 @@ const employees: Employee[] = [
     {
         name: "50 Cent",
         email: "fifty.cent@businessesbjerg.com",
-        department: "Fælles",
+        department: "Communications",
         schedule: "Mon–Thu 08:00–14:00 · Fri 08:00–12:00",
         weeklyHours: "30.00 h",
         status: "Active",
@@ -135,10 +135,18 @@ const departments = ["Fælles", "Business", "Marketing"];
 function AccountantEmployees() {
     const [tab, setTab] = useState<"employees" | "planner">("employees");
 
+    const defaultMonth = {
+        key: "2026-05",
+        label: "May",
+        year: 2026,
+        month: 4,
+    };
+
     const [selectedMonth, setSelectedMonth] =
-        useState(months[0].key);
+        useState(defaultMonth.key);
+
     const month =
-        months.find(item => item.key === selectedMonth) ?? months[0];
+        months.find(item => item.key === selectedMonth) ?? defaultMonth;
 
     const daysInMonth = new Date(
         month.year,

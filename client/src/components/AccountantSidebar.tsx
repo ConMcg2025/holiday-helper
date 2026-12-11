@@ -3,9 +3,8 @@ function AccountantSidebar() {
     return (
         <aside className="sidebar">
             <div className="sidebar-brand">
-                <div className="logo-placeholder">LOGO</div>
-                <div className="brand-text">
-                    <span>HOLIDAY</span>
+                <div className="sidebar-brand-title">
+                    HOLIDAY
                     <strong>HELPER</strong>
                 </div>
             </div>

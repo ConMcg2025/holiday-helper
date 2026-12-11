@@ -3,13 +3,8 @@ function Sidebar() {
     return (
         <aside className="sidebar">
             <div className="sidebar-brand">
-                {/* Find the logo, i think they might have a downloadable one on their website but idk yet */}
-                <div className="logo-placeholder">
-                    LOGO
-                </div>
-
-                <div className="brand-text">
-                    <span>HOLIDAY</span>
+                <div className="sidebar-brand-title">
+                    HOLIDAY
                     <strong>HELPER</strong>
                 </div>
             </div>
