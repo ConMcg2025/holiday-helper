@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using Service.Accountant;
+using Service.Admin;
 using Service.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -35,6 +36,7 @@ builder.Services.AddScoped(_ =>
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<AuthenticationService>();
 builder.Services.AddScoped<AccountantService>();
+builder.Services.AddScoped<AdminEmployeeService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -58,6 +60,8 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireAuthenticatedUser().RequireRole(UserRoles.Admin));
     options.AddPolicy("AccountantOnly", policy =>
         policy.RequireAuthenticatedUser()
             .RequireRole(UserRoles.Accountant));
@@ -157,8 +161,14 @@ accountant.MapPost("/holiday-requests/{requestId:guid}/decline", async (
 .WithName("DeclineHolidayRequest")
 .WithSummary("Decline a pending holiday request.");
 
+app.MapAdminEmployeeEndpoints();
+
 await AccountantAccountSeeder.SeedFromConfigurationAsync(
     builder.Configuration, app.Services);
+
+if (app.Environment.IsDevelopment())
+    await AdminAccountSeeder.SeedFromConfigurationAsync(
+        builder.Configuration, app.Services);
 
 app.Run();
 

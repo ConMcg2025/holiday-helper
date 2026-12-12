@@ -4,7 +4,7 @@ public static class UserRoles
 {
     public const string Employee = "Employee";
     public const string Accountant = "Accountant";
-    public const string SystemOwner = "SystemOwner";
+    public const string Admin = "Admin";
 }
 
 public static class HolidayRequestStatuses
