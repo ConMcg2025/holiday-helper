@@ -34,7 +34,19 @@ public sealed class AdminEmployeeService(DataConnection database, IPasswordHashe
             Role = UserRoles.Employee, CreatedAtUtc = DateTime.UtcNow };
         user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
         using var transaction = await database.BeginTransactionAsync(ct);
-        await database.ExecuteAsync("LOCK TABLE public.app_users IN SHARE ROW EXCLUSIVE MODE", ct);
+        await database.ExecuteAsync(
+            """
+            DECLARE @lockResult int;
+            EXEC @lockResult = sys.sp_getapplock
+                @Resource = N'HolidayHelper:AppUsers',
+                @LockMode = N'Exclusive',
+                @LockOwner = N'Transaction',
+                @LockTimeout = 15000;
+
+            IF @lockResult < 0
+                THROW 51000, 'Could not acquire the AppUsers lock.', 1;
+            """,
+            ct);
         await EnsureEmailAvailable(email, user.Id, ct);
         await database.InsertAsync(user, token: ct);
         await database.InsertAsync(new EmployeeProfile { UserId = user.Id, EmploymentStartDate = request.EmploymentStartDate }, token: ct);
@@ -47,7 +59,19 @@ public sealed class AdminEmployeeService(DataConnection database, IPasswordHashe
     {
         var (email, name) = ValidateIdentity(request.Email, request.FullName);
         using var transaction = await database.BeginTransactionAsync(ct);
-        await database.ExecuteAsync("LOCK TABLE public.app_users IN SHARE ROW EXCLUSIVE MODE", ct);
+        await database.ExecuteAsync(
+            """
+            DECLARE @lockResult int;
+            EXEC @lockResult = sys.sp_getapplock
+                @Resource = N'HolidayHelper:AppUsers',
+                @LockMode = N'Exclusive',
+                @LockOwner = N'Transaction',
+                @LockTimeout = 15000;
+
+            IF @lockResult < 0
+                THROW 51000, 'Could not acquire the AppUsers lock.', 1;
+            """,
+            ct);
         var employee = await GetAsync(id, ct);
         if (employee is null) return null;
         await EnsureEmailAvailable(email, id, ct);
@@ -74,7 +98,19 @@ public sealed class AdminEmployeeService(DataConnection database, IPasswordHashe
         ValidateDays(request.WorkingDays);
         if (request.EffectiveFrom == default) throw new ArgumentException("Effective date is required.");
         using var transaction = await database.BeginTransactionAsync(ct);
-        await database.ExecuteAsync("LOCK TABLE public.working_schedules IN SHARE ROW EXCLUSIVE MODE", ct);
+        await database.ExecuteAsync(
+            """
+            DECLARE @lockResult int;
+            EXEC @lockResult = sys.sp_getapplock
+                @Resource = N'HolidayHelper:WorkingSchedules',
+                @LockMode = N'Exclusive',
+                @LockOwner = N'Transaction',
+                @LockTimeout = 15000;
+
+            IF @lockResult < 0
+                THROW 51000, 'Could not acquire the WorkingSchedules lock.', 1;
+            """,
+            ct);
         var employee = await GetAsync(id, ct);
         if (employee is null) return null;
         if (request.EffectiveFrom < employee.EmploymentStartDate || request.EffectiveFrom <= DateOnly.FromDateTime(DateTime.UtcNow))

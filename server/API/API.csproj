@@ -3,8 +3,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.0" />
     <ProjectReference Include="..\\Service\\Service.csproj" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
   </ItemGroup>
 
   <PropertyGroup>

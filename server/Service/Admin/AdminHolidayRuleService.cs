@@ -35,7 +35,19 @@ public sealed class AdminHolidayRuleService(DataConnection database)
     {
         var rule = ValidateAndCreate(request);
         using var transaction = await database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
-        await database.ExecuteAsync("LOCK TABLE public.holiday_rules IN SHARE ROW EXCLUSIVE MODE", ct);
+        await database.ExecuteAsync(
+            """
+            DECLARE @lockResult int;
+            EXEC @lockResult = sys.sp_getapplock
+                @Resource = N'HolidayHelper:HolidayRules',
+                @LockMode = N'Exclusive',
+                @LockOwner = N'Transaction',
+                @LockTimeout = 15000;
+
+            IF @lockResult < 0
+                THROW 51000, 'Could not acquire the HolidayRules lock.', 1;
+            """,
+            ct);
         if (rule.EffectiveFrom <= DateOnly.FromDateTime(DateTime.UtcNow))
             throw new ArgumentException("New rules must become effective in the future.");
         if (await Rules.AnyAsync(x => x.EffectiveFrom >= rule.EffectiveFrom, ct))

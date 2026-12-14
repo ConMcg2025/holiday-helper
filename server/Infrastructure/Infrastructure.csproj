@@ -8,7 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="linq2db" Version="6.6.0" />
-    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
   </ItemGroup>
 
 </Project>

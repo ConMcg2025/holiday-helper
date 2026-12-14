@@ -2,7 +2,7 @@ using LinqToDB.Mapping;
 
 namespace Infrastructure.Entities;
 
-[Table("holiday_requests")]
+[Table("holiday_requests", Schema = "dbo")]
 public sealed class HolidayRequest
 {
     [PrimaryKey]
