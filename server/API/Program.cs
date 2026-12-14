@@ -17,22 +17,23 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString =
     builder.Configuration.GetConnectionString("HolidayDatabase")
     ?? throw new InvalidOperationException(
-        "Set ConnectionStrings:HolidayDatabase to a PostgreSQL connection string.");
+        "Set ConnectionStrings:HolidayDatabase to a SQL Server connection string.");
 
 var jwtIssuer = builder.Configuration["Authentication:Jwt:Issuer"]
-    ?? throw new InvalidOperationException("Missing Authentication:Jwt:Issuer.");
+                ?? throw new InvalidOperationException("Missing Authentication:Jwt:Issuer.");
 var jwtAudience = builder.Configuration["Authentication:Jwt:Audience"]
-    ?? throw new InvalidOperationException("Missing Authentication:Jwt:Audience.");
+                  ?? throw new InvalidOperationException("Missing Authentication:Jwt:Audience.");
 var jwtSigningKey = builder.Configuration["Authentication:Jwt:SigningKey"]
-    ?? throw new InvalidOperationException("Missing Authentication:Jwt:SigningKey.");
+                    ?? throw new InvalidOperationException("Missing Authentication:Jwt:SigningKey.");
 
 if (Encoding.UTF8.GetByteCount(jwtSigningKey) < 32)
     throw new InvalidOperationException(
         "Authentication:Jwt:SigningKey must contain at least 32 UTF-8 bytes.");
 
 builder.Services.AddOpenApi();
+
 builder.Services.AddScoped(_ =>
-    new DataConnection(new DataOptions().UsePostgreSQL(connectionString)));
+    new DataConnection(new DataOptions().UseSqlServer(connectionString)));
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<AuthenticationService>();
 builder.Services.AddScoped<AccountantService>();

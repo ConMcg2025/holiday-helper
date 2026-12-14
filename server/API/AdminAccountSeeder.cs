@@ -28,7 +28,19 @@ public static class AdminAccountSeeder
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
         using var transaction = await database.BeginTransactionAsync(cancellationToken);
         // Serialize bootstrap writes even when multiple development instances start.
-        await database.ExecuteAsync("LOCK TABLE public.app_users IN SHARE ROW EXCLUSIVE MODE", cancellationToken);
+        await database.ExecuteAsync(
+            """
+            DECLARE @lockResult int;
+            EXEC @lockResult = sys.sp_getapplock
+                @Resource = N'HolidayHelper:AppUsers',
+                @LockMode = N'Exclusive',
+                @LockOwner = N'Transaction',
+                @LockTimeout = 15000;
+
+            IF @lockResult < 0
+                THROW 51000, 'Could not acquire the AppUsers lock.', 1;
+            """,
+            cancellationToken);
         var users = database.GetTable<AppUser>();
         var admins = await users.Where(u => u.Role == UserRoles.Admin).ToListAsync(cancellationToken);
         if (admins.Count > 1 || (admins.Count == 1 && admins[0].Email != email))

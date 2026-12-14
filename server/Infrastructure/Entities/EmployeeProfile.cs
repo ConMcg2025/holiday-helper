@@ -2,7 +2,7 @@ using LinqToDB.Mapping;
 
 namespace Infrastructure.Entities;
 
-[Table("employee_profiles", Schema = "public")]
+[Table("employee_profiles", Schema = "dbo")]
 public sealed class EmployeeProfile
 {
     [PrimaryKey, Column("user_id")]

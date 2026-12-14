@@ -2,7 +2,7 @@ using LinqToDB.Mapping;
 
 namespace Infrastructure.Entities;
 
-[Table("working_schedules", Schema = "public")]
+[Table("working_schedules", Schema = "dbo")]
 public sealed class WorkingSchedule
 {
     [PrimaryKey, Column("id")]
