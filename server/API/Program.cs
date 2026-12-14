@@ -37,6 +37,7 @@ builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<AuthenticationService>();
 builder.Services.AddScoped<AccountantService>();
 builder.Services.AddScoped<AdminEmployeeService>();
+builder.Services.AddScoped<AdminHolidayRuleService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -162,6 +163,7 @@ accountant.MapPost("/holiday-requests/{requestId:guid}/decline", async (
 .WithSummary("Decline a pending holiday request.");
 
 app.MapAdminEmployeeEndpoints();
+app.MapAdminHolidayRuleEndpoints();
 
 await AccountantAccountSeeder.SeedFromConfigurationAsync(
     builder.Configuration, app.Services);
