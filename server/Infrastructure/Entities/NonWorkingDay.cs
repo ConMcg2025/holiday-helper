@@ -2,7 +2,7 @@ using LinqToDB.Mapping;
 
 namespace Infrastructure.Entities;
 
-[Table("non_working_days", Schema = "public")]
+[Table("non_working_days", Schema = "dbo")]
 public sealed class NonWorkingDay
 {
     [PrimaryKey, Column("id")] public Guid Id { get; set; }
