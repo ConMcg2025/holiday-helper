@@ -89,8 +89,32 @@ public sealed class AdminNonWorkingDayService(DataConnection database)
 
     private async Task LockAsync(CancellationToken ct)
     {
-        await database.ExecuteAsync("LOCK TABLE public.non_working_days IN SHARE ROW EXCLUSIVE MODE", ct);
-        await database.ExecuteAsync("LOCK TABLE public.holiday_requests IN SHARE ROW EXCLUSIVE MODE", ct);
+        await database.ExecuteAsync(
+            """
+            DECLARE @lockResult int;
+            EXEC @lockResult = sys.sp_getapplock
+                @Resource = N'HolidayHelper:NonWorkingDays',
+                @LockMode = N'Exclusive',
+                @LockOwner = N'Transaction',
+                @LockTimeout = 15000;
+
+            IF @lockResult < 0
+                THROW 51000, 'Could not acquire the NonWorkingDays lock.', 1;
+            """,
+            ct);
+        await database.ExecuteAsync(
+            """
+            DECLARE @lockResult int;
+            EXEC @lockResult = sys.sp_getapplock
+                @Resource = N'HolidayHelper:HolidayRequests',
+                @LockMode = N'Exclusive',
+                @LockOwner = N'Transaction',
+                @LockTimeout = 15000;
+
+            IF @lockResult < 0
+                THROW 51000, 'Could not acquire the HolidayRequests lock.', 1;
+            """,
+            ct);
     }
 
     private async Task<NonWorkingDay?> LatestAsync(DateOnly date, CancellationToken ct) =>
