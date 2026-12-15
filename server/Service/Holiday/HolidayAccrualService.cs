@@ -26,6 +26,13 @@ public sealed class HolidayAccrualService(DataConnection database)
                     THROW 51000, 'Could not acquire holiday accrual lock.', 1;
                 """, ct);
         }
+        var result = await AccrueOrdinaryCoreAsync(employeeId, asOf, ct);
+        await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    internal async Task<OrdinaryAccrualResult> AccrueOrdinaryCoreAsync(Guid employeeId, DateOnly asOf, CancellationToken ct)
+    {
         var employee = await database.GetTable<EmployeeProfile>().FirstOrDefaultAsync(x => x.UserId == employeeId, ct)
             ?? throw new ArgumentException("Employee profile not found.", nameof(employeeId));
         var rules = await database.GetTable<HolidayRule>().ToListAsync(ct);
@@ -79,7 +86,6 @@ public sealed class HolidayAccrualService(DataConnection database)
             entriesCreated++;
             hoursAdded += entry.Hours;
         }
-        await transaction.CommitAsync(ct);
         return new(accountsCreated, entriesCreated, hoursAdded);
     }
 
@@ -101,6 +107,13 @@ public sealed class HolidayAccrualService(DataConnection database)
                     THROW 51000, 'Could not acquire holiday accrual lock.', 1;
                 """, ct);
         }
+        var result = await AccrueWeek6CoreAsync(employeeId, asOf, ct);
+        await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    internal async Task<Week6AccrualResult> AccrueWeek6CoreAsync(Guid employeeId, DateOnly asOf, CancellationToken ct)
+    {
         var employee = await database.GetTable<EmployeeProfile>().FirstOrDefaultAsync(x => x.UserId == employeeId, ct)
             ?? throw new ArgumentException("Employee profile not found.", nameof(employeeId));
         var rules = await database.GetTable<HolidayRule>().ToListAsync(ct);
@@ -154,7 +167,6 @@ public sealed class HolidayAccrualService(DataConnection database)
             entriesCreated++;
             hoursAdded += entry.Hours;
         }
-        await transaction.CommitAsync(ct);
         return new(accountsCreated, entriesCreated, hoursAdded);
     }
 }
