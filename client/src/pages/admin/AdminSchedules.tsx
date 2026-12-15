@@ -296,7 +296,8 @@ function AdminSchedules() {
         const workingDays = [];
 
         for (let index = 0; index < weekdays.length; index++) {
-            const { from, to } = days[index];
+            const day = days[index] ?? { from: "", to: "" };
+            const { from, to } = day;
 
             if (!from && !to) continue;
 
@@ -548,7 +549,7 @@ function AdminSchedules() {
 
                                         <input
                                             type="time"
-                                            value={days[index].from}
+                                            value={days[index]?.from ?? ""}
                                             onChange={event =>
                                                 updateDay(
                                                     index,
@@ -564,7 +565,7 @@ function AdminSchedules() {
 
                                         <input
                                             type="time"
-                                            value={days[index].to}
+                                            value={days[index]?.to ?? ""}
                                             onChange={event =>
                                                 updateDay(
                                                     index,

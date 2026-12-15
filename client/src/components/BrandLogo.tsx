@@ -1,11 +1,10 @@
-
 import businessEsbjergLogo from "../assets/logos/belong-logo.png";
 
 type BrandLogoProps = {
     className?: string;
 };
 
-function BrandLogo({ className = "" }: BrandLogoProps) {
+function BrandLogo({className = ""}: BrandLogoProps) {
     return (
         <img
             src={businessEsbjergLogo}
