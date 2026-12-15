@@ -23,6 +23,7 @@ public sealed class AdminNonWorkingDayService(DataConnection database)
             var cutoff = asOf ?? Today;
             query = query.Where(x => x.EffectiveFrom <= cutoff);
         }
+
         var rows = await query.OrderBy(x => x.CalendarDate).ThenByDescending(x => x.EffectiveFrom).ToListAsync(ct);
         IEnumerable<NonWorkingDay> selected = rows;
         if (!includeHistory)
@@ -69,7 +70,8 @@ public sealed class AdminNonWorkingDayService(DataConnection database)
     public Task<NonWorkingDayDetails?> RemoveAsync(Guid id, CancellationToken ct) =>
         ReviseAsync(id, null, null, true, ct);
 
-    private async Task<NonWorkingDayDetails?> ReviseAsync(Guid id, string? name, string? kind, bool remove, CancellationToken ct)
+    private async Task<NonWorkingDayDetails?> ReviseAsync(Guid id, string? name, string? kind, bool remove,
+        CancellationToken ct)
     {
         using var transaction = await database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
         await LockAsync(ct);
@@ -79,7 +81,7 @@ public sealed class AdminNonWorkingDayService(DataConnection database)
         ValidateDate(original.CalendarDate, today);
         var latest = await LatestAsync(original.CalendarDate, ct);
         if (latest is null || latest.Id != id || !latest.IsNonWorking)
-            throw new CalendarConflictException("Only the latest active version can be changed.");
+            throw new CalendarConflictException("Only the latest active version can be changed");
         await EnsureChangeAllowedAsync(original.CalendarDate, today, latest, ct);
         var result = await InsertAsync(original.CalendarDate, today, name ?? original.Name,
             kind ?? original.Kind, !remove, ct);
@@ -99,7 +101,7 @@ public sealed class AdminNonWorkingDayService(DataConnection database)
                 @LockTimeout = 15000;
 
             IF @lockResult < 0
-                THROW 51000, 'Could not acquire the NonWorkingDays lock.', 1;
+                THROW 51000, 'Could not acquire the NonWorkingDays lock', 1;
             """,
             ct);
         await database.ExecuteAsync(
@@ -112,7 +114,7 @@ public sealed class AdminNonWorkingDayService(DataConnection database)
                 @LockTimeout = 15000;
 
             IF @lockResult < 0
-                THROW 51000, 'Could not acquire the HolidayRequests lock.', 1;
+                THROW 51000, 'Could not acquire the HolidayRequests lock', 1;
             """,
             ct);
     }
@@ -120,38 +122,42 @@ public sealed class AdminNonWorkingDayService(DataConnection database)
     private async Task<NonWorkingDay?> LatestAsync(DateOnly date, CancellationToken ct) =>
         await Days.Where(x => x.CalendarDate == date).OrderByDescending(x => x.EffectiveFrom).FirstOrDefaultAsync(ct);
 
-    private async Task EnsureChangeAllowedAsync(DateOnly date, DateOnly today, NonWorkingDay? latest, CancellationToken ct)
+    private async Task EnsureChangeAllowedAsync(DateOnly date, DateOnly today, NonWorkingDay? latest,
+        CancellationToken ct)
     {
         if (latest is not null && latest.EffectiveFrom >= today)
-            throw new CalendarConflictException("Only one version per calendar date per UTC day is supported.");
+            throw new CalendarConflictException("Only one version per calendar date per UTC day is supported");
         if (await database.GetTable<HolidayRequest>().AnyAsync(x => x.StartDate <= date && x.EndDate >= date
-            && (x.Status == "Pending" || x.Status == "Approved"), ct))
-            throw new CalendarConflictException("A pending or approved holiday request overlaps this date.");
+                && (x.Status == "Pending" || x.Status == "Approved"), ct))
+            throw new CalendarConflictException("A pending or approved holiday request overlaps this date");
     }
 
     private async Task<NonWorkingDayDetails> InsertAsync(DateOnly date, DateOnly effectiveFrom,
         string name, string kind, bool active, CancellationToken ct)
     {
-        var row = new NonWorkingDay { Id = Guid.NewGuid(), CalendarDate = date, EffectiveFrom = effectiveFrom,
-            Name = name, Kind = kind, IsNonWorking = active, CreatedAtUtc = DateTime.UtcNow };
+        var row = new NonWorkingDay
+        {
+            Id = Guid.NewGuid(), CalendarDate = date, EffectiveFrom = effectiveFrom,
+            Name = name, Kind = kind, IsNonWorking = active, CreatedAtUtc = DateTime.UtcNow
+        };
         await database.InsertAsync(row, token: ct);
         return Describe(row);
     }
 
     private static void ValidateDate(DateOnly date, DateOnly today)
     {
-        if (date <= today) throw new ArgumentException("Calendar changes must concern future dates.");
+        if (date <= today) throw new ArgumentException("Calendar changes must concern future dates");
         if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-            throw new ArgumentException("Only Monday through Friday can be registered.");
+            throw new ArgumentException("Only Monday through Friday can be registered");
     }
 
     private static (string Name, string Kind) ValidateMetadata(string? name, string? kind)
     {
         name = name?.Trim();
         if (string.IsNullOrEmpty(name) || name.Length > 200)
-            throw new ArgumentException("Name must contain between 1 and 200 characters.");
+            throw new ArgumentException("Name must contain between 1 and 200 characters");
         if (kind is not ("PublicHoliday" or "CompanyDayOff"))
-            throw new ArgumentException("Kind must be PublicHoliday or CompanyDayOff.");
+            throw new ArgumentException("Kind must be PublicHoliday or CompanyDayOff");
         return (name, kind);
     }
 

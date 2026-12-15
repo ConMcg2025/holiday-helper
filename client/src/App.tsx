@@ -1,4 +1,6 @@
-import { Routes, Route, Navigate } from "react-router";
+import {Routes, Route, Navigate} from "react-router";
+
+import ProtectedRoute from "./components/ProtectedRoute";
 
 import Layout from "./components/Layout";
 
@@ -25,49 +27,52 @@ import AdminRules from "./pages/admin/AdminRules";
 function App() {
     return (
         <Routes>
-            <Route path="/login" element={<LoginPage />} />
+            <Route path="/login" element={<LoginPage/>}/>
 
             {/* Employee pages */}
-            <Route element={<Layout />}>
-                <Route
-                    path="/"
-                    element={<Navigate to="/dashboard" replace />}
-                />
-
-                <Route path="/dashboard" element={<Dashboard />} />
-
-                <Route
-                    path="/holiday-balance"
-                    element={<HolidayBalance />}
-                />
-
-                <Route
-                    path="/holiday-requests"
-                    element={<HolidayRequests />}
-                />
-
-                <Route path="/calendar" element={<CalendarPage />} />
+            <Route element={<ProtectedRoute allowedRoles={["Employee"]}/>}>
+                <Route element={<Layout/>}>
+                    <Route
+                        path="/"
+                        element={<Navigate to="/dashboard" replace/>}
+                    />
+                    <Route path="/dashboard" element={<Dashboard/>}/>
+                    <Route path="/holiday-balance" element={<HolidayBalance/>}/>
+                    <Route path="/holiday-requests" element={<HolidayRequests/>}/>
+                    <Route path="/calendar" element={<CalendarPage/>}/>
+                </Route>
             </Route>
 
-            {/* Accountant */}
-            <Route path="/accountant" element={<AccountantLayout />}>
-                <Route index element={<AccountantDashboard />} />
-                <Route path="requests" element={<AccountantRequests />} />
-                <Route path="employees" element={<AccountantEmployees />} />
-                <Route path="resources" element={<AccountantResources />} />
-                <Route path="history" element={<AccountantHistory />} />
-                <Route path="calendar" element={<CalendarPage accountantView />}/>
+            {/* Accountant pages */}
+            <Route element={<ProtectedRoute allowedRoles={["Accountant"]}/>}>
+                <Route path="/accountant" element={<AccountantLayout/>}>
+                    <Route index element={<AccountantDashboard/>}/>
+                    <Route path="requests" element={<AccountantRequests/>}/>
+                    <Route path="employees" element={<AccountantEmployees/>}/>
+                    <Route path="resources" element={<AccountantResources/>}/>
+                    <Route path="history" element={<AccountantHistory/>}/>
+                    <Route
+                        path="calendar"
+                        element={<CalendarPage accountantView/>}
+                    />
+                </Route>
             </Route>
 
-            {/* Admin / System Owner */}
-            <Route path="/admin" element={<AdminLayout />}>
-                <Route index element={<AdminDashboard />} />
-                <Route path="users" element={<AdminUsers />} />
-                <Route path="schedules" element={<AdminSchedules />} />
-                <Route path="company-calendar" element={<AdminCompanyCalendar />} />
-                <Route path="rules" element={<AdminRules />} />
+            {/* Admin pages */}
+            <Route element={<ProtectedRoute allowedRoles={["Admin"]}/>}>
+                <Route path="/admin" element={<AdminLayout/>}>
+                    <Route index element={<AdminDashboard/>}/>
+                    <Route path="users" element={<AdminUsers/>}/>
+                    <Route path="schedules" element={<AdminSchedules/>}/>
+                    <Route
+                        path="company-calendar"
+                        element={<AdminCompanyCalendar/>}
+                    />
+                    <Route path="rules" element={<AdminRules/>}/>
+                </Route>
             </Route>
 
+            {/* Unknown routes */}
             <Route
                 path="*"
                 element={<h1>404 - Page Not Found</h1>}

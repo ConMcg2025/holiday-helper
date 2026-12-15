@@ -24,6 +24,10 @@ public sealed class AppUser
     [Column("role")]
     [NotNull]
     public string Role { get; set; } = string.Empty;
+    
+    // The ? is there bc it's optional since idk if we are putting admins into a department
+    [Column("department")]
+    public string? Department { get; set; }
 
     [Column("created_at_utc")]
     public DateTime CreatedAtUtc { get; set; }
