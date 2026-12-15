@@ -2,10 +2,11 @@ using Infrastructure.Entities;
 using LinqToDB;
 using LinqToDB.Async;
 using LinqToDB.Data;
+using Service.Holiday;
 
 namespace Service.Accountant;
 
-public sealed class AccountantService(DataConnection database)
+public sealed class AccountantService(DataConnection database, HolidayBalanceService balances)
 {
     // Returns employees only, not accountant or administrator accounts
     public async Task<IReadOnlyList<AccountantEmployeeListItem>> GetEmployeesAsync(
@@ -276,6 +277,9 @@ public async Task<IReadOnlyList<AccountantDecisionHistoryItem>>
         string? declineComment,
         CancellationToken cancellationToken)
     {
+        using var tx = await database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        await balances.LockAsync(cancellationToken);
+
         // Only a Pending request can be decided
         // The conditional update makes the decision atomic
         var updated = await database.GetTable<HolidayRequest>()
@@ -289,13 +293,17 @@ public async Task<IReadOnlyList<AccountantDecisionHistoryItem>>
             .UpdateAsync(cancellationToken);
 
         if (updated == 1)
+        {
+            await tx.CommitAsync(cancellationToken);
             return DecisionResult.Success;
+        }
 
         var exists = await database.GetTable<HolidayRequest>()
             .AnyAsync(
                 request => request.Id == requestId,
                 cancellationToken);
 
+        await tx.CommitAsync(cancellationToken);
         return exists
             ? DecisionResult.AlreadyDecided
             : DecisionResult.NotFound;
