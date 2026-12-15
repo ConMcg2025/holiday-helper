@@ -20,7 +20,7 @@ public sealed class HolidayRequestService(DataConnection database, HolidayBalanc
         }
         return await query.OrderByDescending(x => x.CreatedAtUtc).ThenBy(x => x.Id)
             .Select(x => new EmployeeHolidayRequestDetails(x.Id, x.AccountType, x.StartDate,
-                x.EndDate, x.RequestedHours, x.Status, x.EmployeeComment, x.CreatedAtUtc, x.DecidedAtUtc))
+                x.EndDate, x.RequestedHours, x.Status, x.DeclineComment, x.CreatedAtUtc, x.DecidedAtUtc))
             .ToListAsync(ct);
     }
 
@@ -30,7 +30,7 @@ public sealed class HolidayRequestService(DataConnection database, HolidayBalanc
         return await database.GetTable<HolidayRequest>()
             .Where(x => x.EmployeeUserId == employeeId && x.Id == requestId)
             .Select(x => new EmployeeHolidayRequestDetails(x.Id, x.AccountType, x.StartDate,
-                x.EndDate, x.RequestedHours, x.Status, x.EmployeeComment, x.CreatedAtUtc, x.DecidedAtUtc))
+                x.EndDate, x.RequestedHours, x.Status, x.DeclineComment, x.CreatedAtUtc, x.DecidedAtUtc))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -42,8 +42,6 @@ public sealed class HolidayRequestService(DataConnection database, HolidayBalanc
             throw new ArgumentException("Choose Weeks1To5 or Week6.");
         if (input.StartDate < today || input.EndDate < input.StartDate || input.EndDate > today.AddYears(2))
             throw new ArgumentException("Choose valid dates within the next two years.");
-        var comment = input.EmployeeComment?.Trim();
-        if (comment?.Length > 500) throw new ArgumentException("Comment must not exceed 500 characters.");
         using var tx = await database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         await balances.LockAsync(ct);
         var employee = await database.GetTable<EmployeeProfile>().FirstOrDefaultAsync(x => x.UserId == employeeId, ct);
@@ -68,7 +66,7 @@ public sealed class HolidayRequestService(DataConnection database, HolidayBalanc
         Task<HolidayBalanceResult> Project(DateOnly date) => balances.CalculateAsync(employee, date, today, rules, schedules, days,
             accounts, new List<HolidayLedgerEntry>(), requests, allocations, true, false, ct);
         var request = new HolidayRequest { Id = Guid.NewGuid(), EmployeeUserId = employeeId, AccountType = input.AccountType,
-            StartDate = input.StartDate, EndDate = input.EndDate, EmployeeComment = comment, CreatedAtUtc = now,
+            StartDate = input.StartDate, EndDate = input.EndDate, CreatedAtUtc = now,
             Status = HolidayRequestStatuses.Pending };
         var proposed = new List<HolidayRequestAllocation>();
         requests.Add(request);
