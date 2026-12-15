@@ -1,34 +1,41 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-
-type Weekday =
-    | "Monday"
-    | "Tuesday"
-    | "Wednesday"
-    | "Thursday"
-    | "Friday";
-
-type DayHours = {
-    from: string;
-    to: string;
-};
+import { apiRequest } from "../../api";
 
 type Employee = {
-    name: string;
+    id: string;
     email: string;
-    department: string;
+    fullName: string;
+    department: string | null;
+    role: "Employee" | "Accountant";
+    employmentStartDate: string;
+};
+
+type WorkingDay = {
+    weekday: number;
+    startTime: string;
+    endTime: string;
+};
+
+type ScheduleResponse = {
+    id: string;
+    effectiveFrom: string;
+    workingDays: WorkingDay[];
+    weeklyHours: number;
 };
 
 type Schedule = {
-    id: number;
+    id: string;
+    employeeId: string;
     employee: string;
     email: string;
     department: string;
     effectiveFrom: string;
-    days: Record<Weekday, DayHours>;
+    days: WorkingDay[];
+    weeklyHours: number;
 };
 
-const weekdays: Weekday[] = [
+const weekdays = [
     "Monday",
     "Tuesday",
     "Wednesday",
@@ -36,161 +43,161 @@ const weekdays: Weekday[] = [
     "Friday",
 ];
 
-const emptyDays: Record<Weekday, DayHours> = {
-    Monday: { from: "", to: "" },
-    Tuesday: { from: "", to: "" },
-    Wednesday: { from: "", to: "" },
-    Thursday: { from: "", to: "" },
-    Friday: { from: "", to: "" },
-};
-
-
-const employees: Employee[] = [
-    {
-        name: "Harry Potter",
-        email: "harry.potter@businessesbjerg.com",
-        department: "Fælles",
-    },
-    {
-        name: "Dolly Parton",
-        email: "dolly.parton@businessesbjerg.com",
-        department: "Fælles",
-    },
-    {
-        name: "50 Cent",
-        email: "fifty.cent@businessesbjerg.com",
-        department: "Communications",
-    },
-    {
-        name: "Mads Mikkelsen",
-        email: "mads.mikkelsen@businessesbjerg.com",
-        department: "Business",
-    },
+const emptyDays = [
+    { from: "", to: "" },
+    { from: "", to: "" },
+    { from: "", to: "" },
+    { from: "", to: "" },
+    { from: "", to: "" },
 ];
 
-const departments = [
-    ...new Set(employees.map(employee => employee.department)),
-].sort();
+function getErrorMessage(data: any): string {
+    return data?.message || data?.title || "Something went wrong:(";
+}
 
-const initialSchedules: Schedule[] = [
-    {
-        id: 1,
-        employee: "Harry Potter",
-        email: "harry.potter@businessesbjerg.com",
-        department: "Fælles",
-        effectiveFrom: "2026-01-01",
-        days: {
-            Monday: { from: "08:00", to: "15:30" },
-            Tuesday: { from: "08:00", to: "15:30" },
-            Wednesday: { from: "08:00", to: "15:30" },
-            Thursday: { from: "08:00", to: "15:30" },
-            Friday: { from: "08:00", to: "15:00" },
-        },
-    },
-    {
-        id: 2,
-        employee: "Dolly Parton",
-        email: "dolly.parton@businessesbjerg.com",
-        department: "Fælles",
-        effectiveFrom: "2026-01-01",
-        days: {
-            Monday: { from: "08:00", to: "14:00" },
-            Tuesday: { from: "08:00", to: "14:00" },
-            Wednesday: { from: "08:00", to: "14:00" },
-            Thursday: { from: "08:00", to: "14:00" },
-            Friday: { from: "08:00", to: "14:00" },
-        },
-    },
-];
+async function readError(response: Response): Promise<string> {
+    const data = await response.json().catch(() => null);
+    return getErrorMessage(data);
+}
+
+function formatTime(time: string): string {
+    return time.slice(0, 5);
+}
+
+function formatSchedule(days: WorkingDay[]): string {
+    if (!days.length) {
+        return "No working hours entered";
+    }
+
+    return [...days]
+        .sort((a, b) => a.weekday - b.weekday)
+        .map(day => {
+            const weekday = weekdays[day.weekday - 1];
+
+            return `${weekday?.slice(0, 3)} ${formatTime(day.startTime)}–${formatTime(day.endTime)}`;
+        })
+        .join(" · ");
+}
 
 function timeToMinutes(time: string): number {
     const [hours = "0", minutes = "0"] = time.split(":");
+
     return Number(hours) * 60 + Number(minutes);
 }
 
-function getWeeklyHours(
-    days: Record<Weekday, DayHours>
-): number {
-    const totalMinutes = weekdays.reduce((total, day) => {
-        const { from, to } = days[day];
-
-        if (!from || !to) return total;
-
-        const difference =
-            timeToMinutes(to) - timeToMinutes(from);
-
-        return total + Math.max(0, difference);
-    }, 0);
-
-    return totalMinutes / 60;
-}
-
-function formatSchedule(
-    days: Record<Weekday, DayHours>
-): string {
-    return (
-        weekdays
-            .filter(day => days[day].from && days[day].to)
-            .map(
-                day =>
-                    `${day.slice(0, 3)} ${days[day].from}–${days[day].to}`
-            )
-            .join(" · ") || "No working hours entered"
-    );
-}
-
 function AdminSchedules() {
-    const [schedules, setSchedules] =
-        useState<Schedule[]>(initialSchedules);
+    const [employees, setEmployees] = useState<Employee[]>([]);
+    const [schedules, setSchedules] = useState<Schedule[]>([]);
 
-    // Filters and selections for the new schedule form
-    const [selectedDepartment, setSelectedDepartment] =
-        useState("");
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
 
-    const [selectedEmail, setSelectedEmail] = useState(
-        employees[0]?.email ?? ""
-    );
+    const [showForm, setShowForm] = useState(false);
 
-    // Filters for the schedule history
-    const [historyDepartment, setHistoryDepartment] =
-        useState("");
+    const [selectedDepartment, setSelectedDepartment] = useState("");
+    const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
 
-    const [historyEmployee, setHistoryEmployee] = useState("");
-
+    const [historyDepartment, setHistoryDepartment] = useState("");
     const [historySearch, setHistorySearch] = useState("");
 
     const [effectiveFrom, setEffectiveFrom] = useState("");
-    const [days, setDays] = useState<Record<Weekday, DayHours>>(emptyDays);
+
+    const [days, setDays] = useState(emptyDays);
     const [allFrom, setAllFrom] = useState("");
     const [allTo, setAllTo] = useState("");
 
-    const [showForm, setShowForm] = useState(false);
     const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
+    
+    const loadSchedules = useCallback(async () => {
+        setLoading(true);
+        setError("");
 
-    const weeklyHours = useMemo(
-        () => getWeeklyHours(days),
-        [days]
+        try {
+            const employeeResponse = await apiRequest(
+                "/api/admin/employees"
+            );
+
+            if (!employeeResponse.ok) {
+                throw new Error(await readError(employeeResponse));
+            }
+
+            const employeeData: Employee[] =
+                await employeeResponse.json();
+
+            const scheduleResults = await Promise.all(
+                employeeData.map(async employee => {
+                    const response = await apiRequest(
+                        `/api/admin/employees/${employee.id}/working-schedules`
+                    );
+
+                    if (!response.ok) {
+                        throw new Error(
+                            `Could not retrieve schedules for ${employee.fullName} :(`
+                        );
+                    }
+
+                    const data: ScheduleResponse[] =
+                        await response.json();
+
+                    return data.map(schedule => ({
+                        id: schedule.id,
+                        employeeId: employee.id,
+                        employee: employee.fullName,
+                        email: employee.email,
+                        department: employee.department || "—",
+                        effectiveFrom: schedule.effectiveFrom,
+                        days: schedule.workingDays,
+                        weeklyHours: schedule.weeklyHours,
+                    }));
+                })
+            );
+
+            setEmployees(employeeData);
+            setSchedules(scheduleResults.flat());
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not load employee schedules:("
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadSchedules();
+    }, [loadSchedules]);
+
+    const departments = useMemo(
+        () =>
+            [...new Set(
+                employees
+                    .map(employee => employee.department)
+                    .filter((department): department is string =>
+                        Boolean(department)
+                    )
+            )].sort(),
+        [employees]
     );
 
-    // Employees available in the new schedule form
-    const filteredEmployees = useMemo(() => {
-        if (!selectedDepartment) {
-            return employees;
-        }
-
-        return employees.filter(
-            employee =>
+    const filteredEmployees = useMemo(
+        () =>
+            employees.filter(employee =>
+                !selectedDepartment ||
                 employee.department === selectedDepartment
-        );
-    }, [selectedDepartment]);
+            ),
+        [employees, selectedDepartment]
+    );
 
     const filteredSchedules = useMemo(() => {
+        const search = historySearch.trim().toLowerCase();
+
         return schedules.filter(schedule => {
             const matchesDepartment =
                 !historyDepartment ||
                 schedule.department === historyDepartment;
-
-            const search = historySearch.trim().toLowerCase();
 
             const matchesSearch =
                 !search ||
@@ -200,61 +207,17 @@ function AdminSchedules() {
             return matchesDepartment && matchesSearch;
         });
     }, [schedules, historyDepartment, historySearch]);
-    function handleDepartmentChange(department: string) {
-        setSelectedDepartment(department);
 
-        const matchingEmployees = department
-            ? employees.filter(
-                employee => employee.department === department
-            )
-            : employees;
+    const weeklyHours = useMemo(
+        () =>
+            days.reduce((total, day) => {
+                if (!day.from || !day.to) return total;
 
-        // Keep the current employee if they are still in the list
-        // Otherwise, select the first employee in the new list.
-        const currentEmployeeStillAvailable =
-            matchingEmployees.some(
-                employee => employee.email === selectedEmail
-            );
-
-        if (!currentEmployeeStillAvailable) {
-            setSelectedEmail(
-                matchingEmployees[0]?.email ?? ""
-            );
-        }
-    }
-
-    function handleHistoryDepartmentChange(department: string) {
-        setHistoryDepartment(department);
-
-        // Clear the employee filter if that employee
-        // does not belong to the newly selected department.
-        if (historyEmployee) {
-            const employeeStillMatches = employees.some(
-                employee =>
-                    employee.email === historyEmployee &&
-                    (!department ||
-                        employee.department === department)
-            );
-
-            if (!employeeStillMatches) {
-                setHistoryEmployee("");
-            }
-        }
-    }
-
-    function updateDay(
-        day: Weekday,
-        field: "from" | "to",
-        value: string
-    ) {
-        setDays(current => ({
-            ...current,
-            [day]: {
-                ...current[day],
-                [field]: value,
-            },
-        }));
-    }
+                return total +
+                    (timeToMinutes(day.to) - timeToMinutes(day.from)) / 60;
+            }, 0),
+        [days]
+    );
 
     function resetScheduleForm() {
         setDays(emptyDays);
@@ -262,9 +225,23 @@ function AdminSchedules() {
         setAllTo("");
         setEffectiveFrom("");
         setSelectedDepartment("");
-        setSelectedEmail(employees[0]?.email ?? "");
+        setSelectedEmployeeId("");
         setError("");
         setShowForm(false);
+    }
+
+    function updateDay(
+        index: number,
+        field: "from" | "to",
+        value: string
+    ) {
+        setDays(current =>
+            current.map((day, i) =>
+                i === index
+                    ? { ...day, [field]: value }
+                    : day
+            )
+        );
     }
 
     function applyToAllWeekdays() {
@@ -278,89 +255,124 @@ function AdminSchedules() {
             return;
         }
 
-        const updatedDays = { ...days };
-
-        weekdays.forEach(day => {
-            updatedDays[day] = {
+        setDays(
+            weekdays.map(() => ({
                 from: allFrom,
-                to: allTo
-            };
-        });
+                to: allTo,
+            }))
+        );
 
-        setDays(updatedDays);
         setError("");
     }
 
-    function addSchedule(event: FormEvent<HTMLFormElement>) {
+    async function addSchedule(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
+        setError("");
+        setSuccess("");
+
         const employee = employees.find(
-            item => item.email === selectedEmail
+            item => item.id === selectedEmployeeId
         );
 
         if (!employee) {
-            setError("Please select an employee.");
+            setError("Please select an employee");
             return;
-        }
-
-        if (Object.values(days).every(
-            day => !day.from && !day.to
-        )) {
-            setError("Enter at least one working day.");
-            return;
-        }
-
-        for (const day of weekdays) {
-            const { from, to } = days[day];
-
-            if ((from && !to) || (!from && to)) {
-                setError(`Please enter both times for ${day}.`);
-                return;
-            }
-
-            if (
-                from &&
-                to &&
-                timeToMinutes(to) <= timeToMinutes(from)
-            ) {
-                setError(
-                    `The end time must be after the start time on ${day}.`
-                );
-                return;
-            }
         }
 
         if (!effectiveFrom) {
-            setError("Please choose an effective date.");
+            setError("Please choose an effective date");
+            return;
+        }
+
+        if (
+            effectiveFrom <=
+            new Date().toISOString().slice(0, 10)
+        ) {
+            setError("The new schedule must start in the future");
+            return;
+        }
+
+        const workingDays = [];
+
+        for (let index = 0; index < weekdays.length; index++) {
+            const { from, to } = days[index];
+
+            if (!from && !to) continue;
+
+            if (!from || !to) {
+                setError(
+                    `Please enter both times for ${weekdays[index]}`
+                );
+                return;
+            }
+
+            if (timeToMinutes(to) <= timeToMinutes(from)) {
+                setError(
+                    `The end time must be after the start time on ${weekdays[index]}`
+                );
+                return;
+            }
+
+            workingDays.push({
+                weekday: index + 1,
+                startTime: `${from}:00`,
+                endTime: `${to}:00`,
+            });
+        }
+
+        if (workingDays.length === 0) {
+            setError("Enter at least one working day");
             return;
         }
 
         const hasLaterSchedule = schedules.some(
             schedule =>
-                schedule.email === selectedEmail &&
+                schedule.employeeId === selectedEmployeeId &&
                 schedule.effectiveFrom >= effectiveFrom
         );
 
         if (hasLaterSchedule) {
             setError(
-                "There is already a schedule for this employee on or after that date."
+                "There is already a schedule for this employee on or after that date"
             );
             return;
         }
 
-        setSchedules(current => [
-            ...current,
-            {
-                id: Date.now(),
-                employee: employee.name,
-                email: employee.email,
-                department: employee.department,
-                effectiveFrom,
-                days,
-            },
-        ]);
+        setSaving(true);
 
-        resetScheduleForm();
+        try {
+            const response = await apiRequest(
+                `/api/admin/employees/${selectedEmployeeId}/working-schedules`,
+                {
+                    method: "POST",
+                    body: JSON.stringify({
+                        effectiveFrom,
+                        workingDays,
+                    }),
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(await readError(response));
+            }
+
+            setSuccess(
+                `A new schedule was saved for ${employee.fullName}`
+            );
+
+            resetScheduleForm();
+
+            await loadSchedules();
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not save the schedule:("
+            );
+        } finally {
+            setSaving(false);
+        }
     }
 
     return (
@@ -368,25 +380,41 @@ function AdminSchedules() {
             <div className="accountant-page-heading">
                 <div>
                     <p className="eyebrow">WORKING HOURS</p>
+
                     <h2>Employee schedules</h2>
+
                     <p className="muted-text">
-                        View schedule history and make changes with an effective date
+                        View schedule history and make changes with an
+                        effective date
                     </p>
                 </div>
 
-                <button
-                    className="admin-primary-button"
-                    onClick={() => {
-                        if (showForm) {
-                            resetScheduleForm();
-                        } else {
-                            setShowForm(true);
-                        }
-                    }}
-                >
-                    {showForm ? "Close form" : "+ Add schedule"}
-                </button>
+                <div className="admin-inline-actions">
+                    <button
+                        type="button"
+                        className="admin-primary-button"
+                        onClick={() => {
+                            setShowForm(!showForm);
+                            setError("");
+                            setSuccess("");
+                        }}
+                    >
+                        {showForm ? "Close form" : "+ Add schedule"}
+                    </button>
+                </div>
             </div>
+
+            {success && (
+                <p className="success-message" role="status">
+                    {success}
+                </p>
+            )}
+
+            {error && (
+                <p className="admin-error" role="alert">
+                    {error}
+                </p>
+            )}
 
             {showForm && (
                 <section className="accountant-panel">
@@ -397,15 +425,19 @@ function AdminSchedules() {
                         </div>
                     </div>
 
-                    <form className="admin-form" onSubmit={addSchedule}>
-                        {/* Optional department filter */}
+                    <form
+                        className="admin-form"
+                        onSubmit={addSchedule}
+                    >
                         <label>
                             Department
+
                             <select
                                 value={selectedDepartment}
-                                onChange={event =>
-                                    handleDepartmentChange(event.target.value)
-                                }
+                                onChange={event => {
+                                    setSelectedDepartment(event.target.value);
+                                    setSelectedEmployeeId("");
+                                }}
                             >
                                 <option value="">All departments</option>
 
@@ -420,22 +452,26 @@ function AdminSchedules() {
                             </select>
                         </label>
 
-                        {/* Employee dropdown shows department too */}
                         <label>
-                            Employee
+                            Employee / Accountant
+
                             <select
-                                value={selectedEmail}
+                                value={selectedEmployeeId}
                                 onChange={event =>
-                                    setSelectedEmail(event.target.value)
+                                    setSelectedEmployeeId(event.target.value)
                                 }
                                 required
                             >
+                                <option value="">
+                                    Select an account
+                                </option>
+
                                 {filteredEmployees.map(employee => (
                                     <option
-                                        key={employee.email}
-                                        value={employee.email}
+                                        key={employee.id}
+                                        value={employee.id}
                                     >
-                                        {employee.name} — {employee.department}
+                                        {employee.fullName} — {employee.department || employee.role}
                                     </option>
                                 ))}
                             </select>
@@ -443,6 +479,7 @@ function AdminSchedules() {
 
                         <label>
                             Effective from
+
                             <input
                                 type="date"
                                 value={effectiveFrom}
@@ -456,27 +493,35 @@ function AdminSchedules() {
                         <div className="schedule-all-days">
                             <div>
                                 <strong>Same hours every weekday?</strong>
+
                                 <p className="muted-text">
-                                    Enter the times once and apply them to Monday–Friday.
+                                    Enter the times once and apply them
+                                    to Monday–Friday
                                 </p>
                             </div>
 
                             <div className="schedule-all-days-inputs">
                                 <label>
                                     From
+
                                     <input
                                         type="time"
                                         value={allFrom}
-                                        onChange={event => setAllFrom(event.target.value)}
+                                        onChange={event =>
+                                            setAllFrom(event.target.value)
+                                        }
                                     />
                                 </label>
 
                                 <label>
                                     To
+
                                     <input
                                         type="time"
                                         value={allTo}
-                                        onChange={event => setAllTo(event.target.value)}
+                                        onChange={event =>
+                                            setAllTo(event.target.value)
+                                        }
                                     />
                                 </label>
 
@@ -489,9 +534,9 @@ function AdminSchedules() {
                                 </button>
                             </div>
                         </div>
-                        
+
                         <div className="schedule-input-grid">
-                            {weekdays.map(day => (
+                            {weekdays.map((day, index) => (
                                 <div
                                     className="schedule-day-row"
                                     key={day}
@@ -500,12 +545,13 @@ function AdminSchedules() {
 
                                     <label>
                                         From
+
                                         <input
                                             type="time"
-                                            value={days[day].from}
+                                            value={days[index].from}
                                             onChange={event =>
                                                 updateDay(
-                                                    day,
+                                                    index,
                                                     "from",
                                                     event.target.value
                                                 )
@@ -515,12 +561,13 @@ function AdminSchedules() {
 
                                     <label>
                                         To
+
                                         <input
                                             type="time"
-                                            value={days[day].to}
+                                            value={days[index].to}
                                             onChange={event =>
                                                 updateDay(
-                                                    day,
+                                                    index,
                                                     "to",
                                                     event.target.value
                                                 )
@@ -533,38 +580,30 @@ function AdminSchedules() {
 
                         <p className="schedule-total">
                             Weekly hours:{" "}
-                            <strong>
-                                {weeklyHours.toFixed(2)} h
-                            </strong>
+                            <strong>{weeklyHours.toFixed(2)} h</strong>
                         </p>
 
                         <p className="muted-text">
-                            The calculation currently uses the full time
-                            between the start and end times. Breaks are NOT
-                            part of this calculation, as we have no
-                            information about break handling.
+                            Weekly hours are calculated using the full
+                            time between start and end times. Breaks are not part of this calculation
                         </p>
-
-                        {error && (
-                            <p className="admin-error">{error}</p>
-                        )}
 
                         <div className="admin-form-actions">
                             <button
                                 type="submit"
                                 className="admin-primary-button"
+                                disabled={saving || employees.length === 0}
                             >
-                                Save schedule period
+                                {saving
+                                    ? "Saving..."
+                                    : "Save schedule period"}
                             </button>
 
                             <button
                                 type="button"
                                 className="admin-secondary-button"
-                                onClick={() => {
-                                    setShowForm(false);
-                                    setError("");
-                                    resetScheduleForm();
-                                }}
+                                onClick={resetScheduleForm}
+                                disabled={saving}
                             >
                                 Cancel
                             </button>
@@ -581,10 +620,10 @@ function AdminSchedules() {
                     </div>
                 </div>
 
-                {/* Schedule history filters */}
                 <div className="admin-form schedule-history-filters">
                     <label>
                         Filter by department
+
                         <select
                             value={historyDepartment}
                             onChange={event =>
@@ -594,7 +633,10 @@ function AdminSchedules() {
                             <option value="">All departments</option>
 
                             {departments.map(department => (
-                                <option key={department} value={department}>
+                                <option
+                                    key={department}
+                                    value={department}
+                                >
                                     {department}
                                 </option>
                             ))}
@@ -603,11 +645,14 @@ function AdminSchedules() {
 
                     <label>
                         Search employee
+
                         <input
                             type="search"
                             placeholder="Search name or email"
                             value={historySearch}
-                            onChange={event => setHistorySearch(event.target.value)}
+                            onChange={event =>
+                                setHistorySearch(event.target.value)
+                            }
                         />
                     </label>
 
@@ -623,70 +668,76 @@ function AdminSchedules() {
                     </button>
                 </div>
 
-                <div className="table-scroll">
-                    <table className="accountant-table">
-                        <thead>
-                        <tr>
-                            <th>Employee</th>
-                            <th>Department</th>
-                            <th>Effective from</th>
-                            <th>Working days and hours</th>
-                            <th>Weekly hours</th>
-                        </tr>
-                        </thead>
-
-                        <tbody>
-                        {filteredSchedules.length > 0 ? (
-                            [...filteredSchedules]
-                                .sort(
-                                    (a, b) =>
-                                        a.employee.localeCompare(b.employee) ||
-                                        a.effectiveFrom.localeCompare(
-                                            b.effectiveFrom
-                                        )
-                                )
-                                .map(schedule => (
-                                    <tr key={schedule.id}>
-                                        <td>
-                                            <strong>
-                                                {schedule.employee}
-                                            </strong>
-                                            <small>
-                                                {schedule.email}
-                                            </small>
-                                        </td>
-
-                                        <td>{schedule.department}</td>
-
-                                        <td>{schedule.effectiveFrom}</td>
-
-                                        <td>
-                                            {formatSchedule(schedule.days)}
-                                        </td>
-
-                                        <td>
-                                            <strong>
-                                                {getWeeklyHours(
-                                                    schedule.days
-                                                ).toFixed(2)} h
-                                            </strong>
-                                        </td>
-                                    </tr>
-                                ))
-                        ) : (
+                {loading ? (
+                    <p className="muted-text">
+                        Loading employee schedules...
+                    </p>
+                ) : (
+                    <div className="table-scroll">
+                        <table className="accountant-table">
+                            <thead>
                             <tr>
-                                <td colSpan={5}>
-                                    No schedule periods match these filters
-                                </td>
+                                <th>Employee</th>
+                                <th>Department</th>
+                                <th>Effective from</th>
+                                <th>Working days and hours</th>
+                                <th>Weekly hours</th>
                             </tr>
-                        )}
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+
+                            <tbody>
+                            {filteredSchedules.length > 0 ? (
+                                [...filteredSchedules]
+                                    .sort(
+                                        (a, b) =>
+                                            a.employee.localeCompare(b.employee) ||
+                                            b.effectiveFrom.localeCompare(a.effectiveFrom)
+                                    )
+                                    .map(schedule => (
+                                        <tr key={schedule.id}>
+                                            <td>
+                                                <strong>
+                                                    {schedule.employee}
+                                                </strong>
+
+                                                <small>
+                                                    {schedule.email}
+                                                </small>
+                                            </td>
+
+                                            <td>{schedule.department}</td>
+
+                                            <td>
+                                                {schedule.effectiveFrom}
+                                            </td>
+
+                                            <td>
+                                                {formatSchedule(schedule.days)}
+                                            </td>
+
+                                            <td>
+                                                <strong>
+                                                    {Number(schedule.weeklyHours).toFixed(2)} h
+                                                </strong>
+                                            </td>
+                                        </tr>
+                                    ))
+                            ) : (
+                                <tr>
+                                    <td colSpan={5}>
+                                        No schedule periods match these filters
+                                    </td>
+                                </tr>
+                            )}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </section>
         </div>
     );
 }
 
 export default AdminSchedules;
+
 

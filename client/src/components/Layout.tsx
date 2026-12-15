@@ -1,6 +1,7 @@
 import { Outlet, useLocation, Link } from "react-router";
 import Sidebar from "./Sidebar";
 import BrandLogo from "./BrandLogo";
+import { clearAuth } from "../api";
 function Layout() {
     return (
         <div className="app-layout">
@@ -22,7 +23,11 @@ function Layout() {
                             <span>Employee</span>
                         </div>
 
-                        <Link to="/login" className="logout-link">
+                        <Link
+                            to="/login"
+                            className="logout-link"
+                            onClick={clearAuth}
+                        >
                             Log out
                         </Link>
                     </div>

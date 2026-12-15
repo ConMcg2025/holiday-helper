@@ -1,6 +1,7 @@
 import {Link, Outlet, useLocation} from "react-router";
 import AccountantSidebar from "./AccountantSidebar";
 import BrandLogo from "./BrandLogo";
+import {clearAuth} from "../api";
 
 
 function AccountantLayout() {
@@ -12,7 +13,7 @@ function AccountantLayout() {
                 <header className="topbar">
                     <div className="page-header">
                         <div className="page-header-brand">
-                            <BrandLogo />
+                            <BrandLogo/>
                         </div>
                     </div>
 
@@ -22,7 +23,11 @@ function AccountantLayout() {
                             <strong>Fake Accountant</strong>
                             <span>Accountant</span>
                         </div>
-                        <Link to="/login" className="logout-link">
+                        <Link
+                            to="/login"
+                            className="logout-link"
+                            onClick={clearAuth}
+                        >
                             Log out
                         </Link>
                     </div>
@@ -40,4 +45,5 @@ function AccountantLayout() {
         </div>
     );
 }
+
 export default AccountantLayout;

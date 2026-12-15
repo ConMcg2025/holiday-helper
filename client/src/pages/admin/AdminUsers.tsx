@@ -1,15 +1,16 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
+import {useCallback, useEffect, useState} from "react";
+import type {FormEvent} from "react";
+import {apiRequest} from "../../api";
 
-type AccountRole = "Employee" | "Accountant" | "Admin";
+type AccountRole = "Employee" | "Accountant";
 
 type User = {
-    id: number;
-    name: string;
+    id: string;
     email: string;
+    fullName: string;
+    department: string | null;
     role: AccountRole;
-    department: string;
-    status: "Active" | "Inactive";
+    employmentStartDate: string;
 };
 
 const departments = [
@@ -17,102 +18,158 @@ const departments = [
     "Finance",
     "Communications",
     "Business Development",
+    "Administration",
+    "Accounting",
 ];
 
-const initialUsers: User[] = [
-    {
-        id: 1,
-        name: "Harry Potter",
-        email: "harry.potter@businessesbjerg.com",
-        role: "Employee",
-        department: "Fælles",
-        status: "Active",
-    },
-    {
-        id: 2,
-        name: "Dolly Parton",
-        email: "dolly.parton@businessesbjerg.com",
-        role: "Employee",
-        department: "Fælles",
-        status: "Active",
-    },
-    {
-        id: 3,
-        name: "Accountant Account",
-        email: "accountant@businessesbjerg.com",
-        role: "Accountant",
-        department: "",
-        status: "Active",
-    },
-    {
-        id: 4,
-        name: "Admin Account",
-        email: "admin@businessesbjerg.com",
-        role: "Admin",
-        department: "",
-        status: "Active",
-    },
+const DEFAULT_WORKING_DAYS = [
+    {weekday: 1, startTime: "08:00:00", endTime: "16:00:00"},
+    {weekday: 2, startTime: "08:00:00", endTime: "16:00:00"},
+    {weekday: 3, startTime: "08:00:00", endTime: "16:00:00"},
+    {weekday: 4, startTime: "08:00:00", endTime: "16:00:00"},
+    {weekday: 5, startTime: "09:00:00", endTime: "14:00:00"},
 ];
+
+function getTodayDate(): string {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+}
+
+async function getErrorMessage(response: Response): Promise<string> {
+    try {
+        const data = await response.json();
+
+        return data.message || data.title || "Something went wrong";
+    } catch {
+        return "Something went wrong. Please try again";
+    }
+}
 
 function AdminUsers() {
-    const [users, setUsers] = useState<User[]>(initialUsers);
-    const [showForm, setShowForm] = useState(false);
+    const [users, setUsers] = useState<User[]>([]);
 
+    // Page state
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [showForm, setShowForm] = useState(false);
+    const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
+
+    // Form state
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
     const [role, setRole] = useState<AccountRole>("Employee");
     const [department, setDepartment] = useState("");
+    const [employmentStartDate, setEmploymentStartDate] =
+        useState(getTodayDate());
 
-    const [error, setError] = useState("");
+    // Retrieve users from the API
+    const loadUsers = useCallback(async () => {
+        setLoading(true);
+        setError("");
 
+        try {
+            const response = await apiRequest("/api/admin/employees");
+
+            if (!response.ok) {
+                throw new Error(await getErrorMessage(response));
+            }
+
+            const data: User[] = await response.json();
+
+            setUsers(data);
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not retrieve users."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    // Load users when the page opens
+    useEffect(() => {
+        void loadUsers();
+    }, [loadUsers]);
+
+    // Reset the form
     function resetForm() {
         setName("");
         setEmail("");
+        setPassword("");
         setRole("Employee");
         setDepartment("");
+        setEmploymentStartDate(getTodayDate());
         setError("");
         setShowForm(false);
     }
 
-    function createUser(event: FormEvent<HTMLFormElement>) {
+    // Create a new account in the database
+    async function createUser(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        const cleanEmail = email.trim().toLowerCase();
+        setError("");
+        setSuccess("");
 
-        if (users.some(user => user.email.toLowerCase() === cleanEmail)) {
-            setError("An account with this email already exists");
+        if (!department) {
+            setError("Please select a department");
             return;
         }
 
-        if (role === "Employee" && !department) {
-            setError("Please select a department for the employee");
+        if (password.length < 12) {
+            setError("Password must contain at least 12 characters");
             return;
         }
 
-        const newUser: User = {
-            id: Date.now(),
-            name: name.trim(),
-            email: cleanEmail,
-            role,
-            department: role === "Employee" ? department : "",
-            status: "Active",
-        };
+        setSaving(true);
 
-        setUsers(current => [...current, newUser]);
-        resetForm();
-    }
+        try {
+            const requestBody = {
+                email: email.trim().toLowerCase(),
+                fullName: name.trim(),
+                password,
+                role,
+                department,
+                employmentStartDate,
+                workingDays: DEFAULT_WORKING_DAYS,
+            };
 
-    function toggleStatus(id: number) {
-        setUsers(current =>
-            current.map(user =>
-                user.id === id
-                    ? {
-                        ...user,
-                        status: user.status === "Active" ? "Inactive" : "Active",
-                    }
-                    : user
-            )
-        );
+            const response = await apiRequest(
+                "/api/admin/employees",
+                {
+                    method: "POST",
+                    body: JSON.stringify(requestBody),
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error(await getErrorMessage(response));
+            }
+
+            // Retrieve the updated list from the database after creating new account
+            resetForm();
+
+            await loadUsers();
+
+            setSuccess(
+                `${name.trim()} was successfully created as an ${role.toLowerCase()} account`
+            );
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not create the account"
+            );
+        } finally {
+            setSaving(false);
+        }
     }
 
     return (
@@ -122,7 +179,7 @@ function AdminUsers() {
                     <p className="eyebrow">USER ADMINISTRATION</p>
                     <h2>User Management</h2>
                     <p className="muted-text">
-                        Create and manage accounts for employees, accountants and admins
+                        Create and manage employee and accountant accounts
                     </p>
                 </div>
 
@@ -132,6 +189,8 @@ function AdminUsers() {
                         if (showForm) {
                             resetForm();
                         } else {
+                            setError("");
+                            setSuccess("");
                             setShowForm(true);
                         }
                     }}
@@ -139,6 +198,12 @@ function AdminUsers() {
                     {showForm ? "Close form" : "+ Create user"}
                 </button>
             </div>
+
+            {success && (
+                <p className="success-message" role="status">
+                    {success}
+                </p>
+            )}
 
             {showForm && (
                 <section className="accountant-panel">
@@ -149,26 +214,49 @@ function AdminUsers() {
                         </div>
                     </div>
 
-                    <form className="admin-form" onSubmit={createUser}>
+                    <form
+                        className="admin-form"
+                        onSubmit={createUser}
+                    >
                         <label>
-                            Name
+                            Full name
                             <input
                                 value={name}
-                                onChange={event => setName(event.target.value)}
+                                onChange={event =>
+                                    setName(event.target.value)
+                                }
                                 placeholder="Full name"
+                                maxLength={200}
                                 required
                             />
                         </label>
 
                         <label>
-                            Organization email
+                            Email
                             <input
                                 type="email"
                                 value={email}
-                                onChange={event => setEmail(event.target.value)}
+                                onChange={event =>
+                                    setEmail(event.target.value)
+                                }
                                 placeholder="name@businessesbjerg.com"
                                 pattern=".+@businessesbjerg\.com"
-                                title="Use a Business Esbjerg email address"
+                                title="Please use a Business Esbjerg email address"
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            Password
+                            <input
+                                type="password"
+                                value={password}
+                                onChange={event =>
+                                    setPassword(event.target.value)
+                                }
+                                placeholder="Password"
+                                minLength={8}
+                                maxLength={256}
                                 required
                             />
                         </label>
@@ -177,52 +265,90 @@ function AdminUsers() {
                             Account role
                             <select
                                 value={role}
-                                onChange={event => {
-                                    setRole(event.target.value as AccountRole);
-                                    setDepartment("");
-                                }}
+                                onChange={event =>
+                                    setRole(
+                                        event.target.value as AccountRole
+                                    )
+                                }
                             >
-                                <option value="Employee">Employee</option>
-                                <option value="Accountant">Accountant</option>
-                                <option value="Admin">Admin</option>
+                                <option value="Employee">
+                                    Employee
+                                </option>
+                                <option value="Accountant">
+                                    Accountant
+                                </option>
                             </select>
                         </label>
 
-                        {role === "Employee" && (
-                            <label>
-                                Department
-                                <select
-                                    value={department}
-                                    onChange={event => setDepartment(event.target.value)}
-                                    required
-                                >
-                                    <option value="">Select department</option>
+                        <label>
+                            Department
+                            <select
+                                value={department}
+                                onChange={event =>
+                                    setDepartment(event.target.value)
+                                }
+                                required
+                            >
+                                <option value="">
+                                    Select department
+                                </option>
 
-                                    {departments.map(item => (
-                                        <option key={item} value={item}>
-                                            {item}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
+                                {departments.map(item => (
+                                    <option key={item} value={item}>
+                                        {item}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <label>
+                            Employment start date
+                            <input
+                                type="date"
+                                value={employmentStartDate}
+                                onChange={event =>
+                                    setEmploymentStartDate(
+                                        event.target.value
+                                    )
+                                }
+                                required
+                            />
+                        </label>
+
+                        <div>
+                            <p>
+                                <strong>Default working schedule</strong>
+                            </p>
+
+                            <p className="muted-text">
+                                Mon–Thu, 08:00–16:00
+
+                                Fri, 09:00–14:00
+                            </p>
+                        </div>
+
+                        {error && (
+                            <p className="admin-error" role="alert">
+                                {error}
+                            </p>
                         )}
 
-                        {error && <p className="admin-error">{error}</p>}
-
-                        <p className="muted-text">
-                            Each account has one role. To give the same person another
-                            role, please create another separate account
-                        </p>
-
                         <div className="admin-form-actions">
-                            <button type="submit" className="admin-primary-button">
-                                Create account
+                            <button
+                                type="submit"
+                                className="admin-primary-button"
+                                disabled={saving}
+                            >
+                                {saving
+                                    ? "Creating account..."
+                                    : "Create account"}
                             </button>
 
                             <button
                                 type="button"
                                 className="admin-secondary-button"
                                 onClick={resetForm}
+                                disabled={saving}
                             >
                                 Cancel
                             </button>
@@ -237,67 +363,70 @@ function AdminUsers() {
                         <p className="eyebrow">ALL ACCOUNTS</p>
                         <h3>{users.length} accounts</h3>
                     </div>
+
+                    <button
+                        className="admin-secondary-button"
+                        onClick={() => void loadUsers()}
+                        disabled={loading}
+                    >
+                        Refresh
+                    </button>
                 </div>
 
-                <div className="table-scroll">
-                    <table className="accountant-table">
-                        <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>Email / login</th>
-                            <th>Department</th>
-                            <th>Role</th>
-                            <th>Status</th>
-                            <th>Action</th>
-                        </tr>
-                        </thead>
-
-                        <tbody>
-                        {users.map(user => (
-                            <tr key={user.id}>
-                                <td>
-                                    <strong>{user.name}</strong>
-                                </td>
-
-                                <td>{user.email}</td>
-
-                                <td>
-                                    {user.department || "—"}
-                                </td>
-
-                                <td>{user.role}</td>
-
-                                <td>
-                                        <span
-                                            className={
-                                                user.status === "Active"
-                                                    ? "status-pill approved-pill"
-                                                    : "status-pill declined-pill"
-                                            }
-                                        >
-                                            {user.status}
-                                        </span>
-                                </td>
-
-                                <td>
-                                    <button
-                                        className="admin-table-button"
-                                        onClick={() => toggleStatus(user.id)}
-                                    >
-                                        {user.status === "Active"
-                                            ? "Deactivate"
-                                            : "Activate"}
-                                    </button>
-                                </td>
+                {loading ? (
+                    <p className="muted-text">
+                        Loading accounts...
+                    </p>
+                ) : error && users.length === 0 ? (
+                    <p className="admin-error">
+                        {error}
+                    </p>
+                ) : users.length === 0 ? (
+                    <p className="muted-text">
+                        No employee or accountant accounts found
+                    </p>
+                ) : (
+                    <div className="table-scroll">
+                        <table className="accountant-table">
+                            <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email / login</th>
+                                <th>Department</th>
+                                <th>Role</th>
+                                <th>Employment start</th>
                             </tr>
-                        ))}
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+
+                            <tbody>
+                            {users.map(user => (
+                                <tr key={user.id}>
+                                    <td>
+                                        <strong>
+                                            {user.fullName}
+                                        </strong>
+                                    </td>
+
+                                    <td>{user.email}</td>
+
+                                    <td>
+                                        {user.department || "—"}
+                                    </td>
+
+                                    <td>{user.role}</td>
+
+                                    <td>
+                                        {user.employmentStartDate}
+                                    </td>
+                                </tr>
+                            ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </section>
         </div>
     );
 }
 
 export default AdminUsers;
-
