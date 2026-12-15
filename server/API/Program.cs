@@ -53,6 +53,7 @@ builder.Services.AddScoped<AdminHolidayRuleService>();
 builder.Services.AddScoped<AdminNonWorkingDayService>();
 builder.Services.AddScoped<HolidayAccrualService>();
 builder.Services.AddScoped<HolidayBalanceService>();
+builder.Services.AddScoped<HolidayRequestService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
