@@ -11,6 +11,7 @@ using Microsoft.IdentityModel.Tokens;
 using Service.Accountant;
 using Service.Admin;
 using Service.Authentication;
+using Service.Holiday;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,6 +41,7 @@ builder.Services.AddScoped<AccountantService>();
 builder.Services.AddScoped<AdminEmployeeService>();
 builder.Services.AddScoped<AdminHolidayRuleService>();
 builder.Services.AddScoped<AdminNonWorkingDayService>();
+builder.Services.AddScoped<HolidayAccrualService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
