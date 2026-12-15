@@ -1,178 +1,280 @@
-import {Fragment, useState} from "react";
+import {useCallback, useEffect, useMemo, useState} from "react";
+import {apiRequest} from "../../api";
 
 type Employee = {
-    name: string;
+    id: string;
     email: string;
-    department: string;
-    schedule: string;
-    weeklyHours: string;
-    status: string;
+    fullName: string;
+    department: string | null;
+    employmentStartDate: string;
 };
 
-type VacationDay = {
-    day: number;
+type WorkingDay = {
+    weekday: number;
+    startTime: string;
+    endTime: string;
 };
 
-const employees: Employee[] = [
-    {
-        name: "Harry Potter",
-        email: "harry.potter@businessesbjerg.com",
-        department: "Fælles",
-        schedule: "Mon–Thu 08:00–15:45 · Fri 08:00–14:00",
-        weeklyHours: "37.00 h",
-        status: "Active",
-    },
-    {
-        name: "Dolly Parton",
-        email: "dolly.parton@businessesbjerg.com",
-        department: "Fælles",
-        schedule: "Mon–Fri 08:00–14:00",
-        weeklyHours: "30.00 h",
-        status: "Active",
-    },
-    {
-        name: "50 Cent",
-        email: "fifty.cent@businessesbjerg.com",
-        department: "Communications",
-        schedule: "Mon–Thu 08:00–14:00 · Fri 08:00–12:00",
-        weeklyHours: "30.00 h",
-        status: "Active",
-    },
-    {
-        name: "Mads Mikkelsen",
-        email: "mads.mikkelsen@businessesbjerg.com",
-        department: "Business",
-        schedule: "Mon–Thu 08:00–15:30 · Fri 08:00–15:00",
-        weeklyHours: "37.00 h",
-        status: "Active",
-    },
-    {
-        name: "Gretha Thunberg",
-        email: "gretha.thunberg@businessesbjerg.com",
-        department: "Business",
-        schedule: "Mon–Thu 08:00–15:30 · Fri 08:00–15:00",
-        weeklyHours: "37.00 h",
-        status: "Active",
-    },
-    {
-        name: "Karsten Ree",
-        email: "karsten.ree@businessesbjerg.com",
-        department: "Business",
-        schedule: "Mon–Fri 08:00–12:00",
-        weeklyHours: "20.00 h",
-        status: "Active",
-    },
-    {
-        name: "Mette Blomsterberg",
-        email: "mette.blomsterberg@businessesbjerg.com",
-        department: "Marketing",
-        schedule: "Mon–Thu 08:00–15:30 · Fri 08:00–15:00",
-        weeklyHours: "37.00 h",
-        status: "Active",
-    },
+type WorkingSchedule = {
+    id: string;
+    effectiveFrom: string;
+    workingDays: WorkingDay[];
+    weeklyHours: number;
+};
+
+type ApprovedAllocation = {
+    allocationId: string;
+    requestId: string;
+    employeeUserId: string;
+    employeeName: string;
+    employeeEmail: string;
+    accountType: string;
+    holidayDate: string;
+    hours: number;
+};
+
+type EmployeeWithSchedule = Employee & {
+    schedule: WorkingSchedule | null;
+};
+
+const weekdayNames = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
 ];
 
+function formatTime(value: string) {
+    return value.substring(0, 5);
+}
 
-const demoVacation: Record<string, Record<string, VacationDay[]>> = {
-    "Harry Potter": {
-        "2026-05": [{day: 4}, {day: 5}, {day: 6}],
-        "2026-10": [{day: 12}, {day: 13}],
-        "2027-02": [{day: 8}, {day: 9}],
-    },
+function formatSchedule(schedule: WorkingSchedule | null) {
+    if (!schedule || schedule.workingDays.length === 0) {
+        return "No schedule registered";
+    }
 
-    "Dolly Parton": {
-        "2026-07": [{day: 6}, {day: 7}, {day: 8}],
-        "2026-12": [{day: 21}],
-    },
+    return [...schedule.workingDays]
+        .sort((a, b) => a.weekday - b.weekday)
+        .map(day => {
+            const name = weekdayNames[day.weekday - 1] ?? "Day";
 
-    "50 Cent": {
-        "2026-08": [
-            {day: 3},
-            {day: 4},
-            {day: 5},
-            {day: 6},
-            {day: 7},
-        ],
-    },
+            return `${name.slice(0, 3)} ${formatTime(day.startTime)}–${formatTime(day.endTime)}`;
+        })
+        .join(" · ");
+}
 
-    "Mads Mikkelsen": {
-        "2026-06": [{day: 5}, {day: 8}],
-        "2027-01": [{day: 11}, {day: 12}],
-    },
+function getHolidayYearMonths() {
+    const today = new Date();
 
-    "Gretha Thunberg": {
-        "2026-09": [{day: 14}, {day: 15}, {day: 16}],
-        "2027-03": [{day: 1}],
-    },
+    const startYear =
+        today.getMonth() >= 4
+            ? today.getFullYear()
+            : today.getFullYear() - 1;
 
-    "Karsten Ree": {
-        "2026-11": [{day: 16}, {day: 17}],
-    },
+    return Array.from({length: 12}, (_, index) => {
+        const date = new Date(startYear, 4 + index, 1);
 
-    "Mette Blomsterberg": {
-        "2026-05": [{day: 18}, {day: 19}],
-        "2027-04": [{day: 6}],
-    },
-};
-
-const months = [
-    {key: "2026-05", label: "May", year: 2026, month: 4},
-    {key: "2026-06", label: "June", year: 2026, month: 5},
-    {key: "2026-07", label: "July", year: 2026, month: 6},
-    {key: "2026-08", label: "August", year: 2026, month: 7},
-    {key: "2026-09", label: "September", year: 2026, month: 8},
-    {key: "2026-10", label: "October", year: 2026, month: 9},
-    {key: "2026-11", label: "November", year: 2026, month: 10},
-    {key: "2026-12", label: "December", year: 2026, month: 11},
-    {key: "2027-01", label: "January", year: 2027, month: 0},
-    {key: "2027-02", label: "February", year: 2027, month: 1},
-    {key: "2027-03", label: "March", year: 2027, month: 2},
-    {key: "2027-04", label: "April", year: 2027, month: 3},
-];
-
-const departments = ["Fælles", "Business", "Marketing"];
+        return {
+            key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
+            label: date.toLocaleDateString("en-GB", {
+                month: "long",
+                year: "numeric"
+            }),
+            year: date.getFullYear(),
+            month: date.getMonth()
+        };
+    });
+}
 
 function AccountantEmployees() {
+    const [employees, setEmployees] = useState<EmployeeWithSchedule[]>([]);
+    const [allocations, setAllocations] = useState<ApprovedAllocation[]>([]);
+
     const [tab, setTab] = useState<"employees" | "planner">("employees");
 
-    const defaultMonth = {
-        key: "2026-05",
-        label: "May",
-        year: 2026,
-        month: 4,
-    };
+    const months = useMemo(() => getHolidayYearMonths(), []);
 
-    const [selectedMonth, setSelectedMonth] =
-        useState(defaultMonth.key);
+    const [selectedMonth, setSelectedMonth] = useState(
+        () => {
+            const today = new Date();
+            const availableMonths = getHolidayYearMonths();
 
-    const month =
-        months.find(item => item.key === selectedMonth) ?? defaultMonth;
+            const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+
+            return availableMonths.find(month => month.key === key)?.key
+                ?? availableMonths[0]!.key;
+        }
+    );
+
+    const [departmentFilter, setDepartmentFilter] = useState("");
+    const [search, setSearch] = useState("");
+
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const loadEmployees = useCallback(async () => {
+        setLoading(true);
+        setError("");
+
+        try {
+            const [
+                employeeResponse,
+                allocationResponse
+            ] = await Promise.all([
+                apiRequest("/api/accountant/employees"),
+                apiRequest("/api/accountant/approved-allocations")
+            ]);
+
+            if (!employeeResponse.ok) {
+                throw new Error("Could not retrieve employees");
+            }
+
+            if (!allocationResponse.ok) {
+                throw new Error("Could not retrieve approved holiday allocations");
+            }
+
+            const employeeData: Employee[] =
+                await employeeResponse.json();
+
+            const allocationData: ApprovedAllocation[] =
+                await allocationResponse.json();
+
+            // Load the schedule history for every employee
+            const employeeResults = await Promise.all(
+                employeeData.map(async employee => {
+                    const response = await apiRequest(
+                        `/api/accountant/employees/${employee.id}/working-schedules`
+                    );
+
+                    if (!response.ok) {
+                        throw new Error(
+                            `Could not retrieve the schedule for ${employee.fullName}`
+                        );
+                    }
+
+                    const schedules: WorkingSchedule[] =
+                        await response.json();
+
+                    const today = new Date().toISOString().slice(0, 10);
+
+                    // Finds the schedule that applies today
+                    const applicable = schedules
+                        .filter(schedule => schedule.effectiveFrom <= today)
+                        .sort((a, b) =>
+                            b.effectiveFrom.localeCompare(a.effectiveFrom)
+                        )[0] ?? null;
+
+                    return {
+                        ...employee,
+                        schedule: applicable
+                    };
+                })
+            );
+
+            setEmployees(employeeResults);
+            setAllocations(allocationData);
+
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not load employee information"
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadEmployees();
+    }, [loadEmployees]);
+
+    const departments = useMemo(
+        () =>
+            [...new Set(
+                employees
+                    .map(employee => employee.department)
+                    .filter((value): value is string => Boolean(value))
+            )].sort(),
+        [employees]
+    );
+
+    const filteredEmployees = useMemo(() => {
+        const query = search.trim().toLowerCase();
+
+        return employees.filter(employee => {
+            const matchesDepartment =
+                !departmentFilter ||
+                employee.department === departmentFilter;
+
+            const matchesSearch =
+                !query ||
+                employee.fullName.toLowerCase().includes(query) ||
+                employee.email.toLowerCase().includes(query);
+
+            return matchesDepartment && matchesSearch;
+        });
+    }, [employees, departmentFilter, search]);
+
+    const selectedMonthData =
+        months.find(month => month.key === selectedMonth) ?? months[0]!;
 
     const daysInMonth = new Date(
-        month.year,
-        month.month + 1,
+        selectedMonthData.year,
+        selectedMonthData.month + 1,
         0
     ).getDate();
 
-    function hasVacation(employeeName: string, day: number) {
-        return demoVacation[employeeName]?.[month.key]?.some(
-            vacation => vacation.day === day
-        ) ?? false;
+    function hasVacation(employeeId: string, day: number) {
+        const dateKey =
+            `${selectedMonthData.key}-${String(day).padStart(2, "0")}`;
+
+        return allocations.some(allocation =>
+            allocation.employeeUserId === employeeId &&
+            allocation.holidayDate.slice(0, 10) === dateKey
+        );
     }
+
+    const groupedEmployees = departments
+        .filter(department =>
+            !departmentFilter || department === departmentFilter
+        )
+        .map(department => ({
+            department,
+            employees: filteredEmployees.filter(
+                employee => employee.department === department
+            )
+        }))
+        .filter(group => group.employees.length > 0);
+
+    const unassignedEmployees = filteredEmployees.filter(
+        employee => !employee.department
+    );
 
     return (
         <div className="accountant-page">
             <div className="accountant-page-heading">
                 <div>
                     <p className="eyebrow">EMPLOYEE OVERVIEW</p>
+
                     <h2>Employees</h2>
+
                     <p className="muted-text">
-                        View employee accounts, working schedules and planned vacation
+                        View employee accounts, working schedules
+                        and approved vacation
                     </p>
                 </div>
             </div>
 
-            {/* Tabs */}
+            {error && (
+                <p className="admin-error" role="alert">
+                    {error}
+                </p>
+            )}
+
             <div className="employee-tabs" role="tablist">
                 <button
                     role="tab"
@@ -201,80 +303,131 @@ function AccountantEmployees() {
                 </button>
             </div>
 
-            {/* Employee list */}
-            {tab === "employees" && (
-                <>
-                    <div className="accountant-panel">
-                        <div className="table-scroll">
-                            <table className="accountant-table">
-                                <thead>
-                                <tr>
-                                    <th>Employee</th>
-                                    <th>Department</th>
-                                    <th>Working schedule</th>
-                                    <th>Weekly hours</th>
-                                    <th>Status</th>
-                                </tr>
-                                </thead>
-
-                                <tbody>
-                                {employees.map(employee => (
-                                    <tr key={employee.email}>
-                                        <td>
-                                            <strong>{employee.name}</strong>
-                                            <small>{employee.email}</small>
-                                        </td>
-
-                                        <td>{employee.department}</td>
-                                        <td>{employee.schedule}</td>
-                                        <td>{employee.weeklyHours}</td>
-
-                                        <td>
-                                                <span className="status-pill approved-pill">
-                                                    {employee.status}
-                                                </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                                </tbody>
-                            </table>
+            {loading ? (
+                <section className="accountant-panel">
+                    <p className="muted-text">
+                        Loading employee information...
+                    </p>
+                </section>
+            ) : tab === "employees" ? (
+                <section className="accountant-panel">
+                    <div className="accountant-panel-heading">
+                        <div>
+                            <p className="eyebrow">EMPLOYEE ACCOUNTS</p>
+                            <h3>{filteredEmployees.length} employees</h3>
                         </div>
                     </div>
-                </>
-            )}
 
-            {/* Year planner */}
-            {tab === "planner" && (
+                    <div className="admin-form schedule-history-filters">
+                        <label>
+                            Department
+
+                            <select
+                                value={departmentFilter}
+                                onChange={event =>
+                                    setDepartmentFilter(event.target.value)
+                                }
+                            >
+                                <option value="">All departments</option>
+
+                                {departments.map(department => (
+                                    <option
+                                        key={department}
+                                        value={department}
+                                    >
+                                        {department}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <label>
+                            Search employees
+
+                            <input
+                                type="search"
+                                value={search}
+                                onChange={event => setSearch(event.target.value)}
+                                placeholder="Name or email"
+                            />
+                        </label>
+                    </div>
+
+                    <div className="table-scroll">
+                        <table className="accountant-table">
+                            <thead>
+                            <tr>
+                                <th>Employee</th>
+                                <th>Department</th>
+                                <th>Working schedule</th>
+                                <th>Weekly hours</th>
+                                <th>Employment start</th>
+                            </tr>
+                            </thead>
+
+                            <tbody>
+                            {filteredEmployees.map(employee => (
+                                <tr key={employee.id}>
+                                    <td>
+                                        <strong>{employee.fullName}</strong>
+                                        <small>{employee.email}</small>
+                                    </td>
+
+                                    <td>{employee.department || "—"}</td>
+
+                                    <td>
+                                        {formatSchedule(employee.schedule)}
+                                    </td>
+
+                                    <td>
+                                        {employee.schedule
+                                            ? `${Number(employee.schedule.weeklyHours).toFixed(2)} h`
+                                            : "—"}
+                                    </td>
+
+                                    <td>{employee.employmentStartDate}</td>
+                                </tr>
+                            ))}
+
+                            {filteredEmployees.length === 0 && (
+                                <tr>
+                                    <td colSpan={5}>
+                                        No employees match your filters
+                                    </td>
+                                </tr>
+                            )}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            ) : (
                 <section className="year-planner">
                     <div className="planner-heading">
                         <div>
                             <p className="eyebrow">HOLIDAY YEAR</p>
-                            <h3>May 2026 – April 2027</h3>
-                            <p className="muted-text">
-                                See which employees have planned vacation
-                            </p>
-                        </div>
 
+                            <h3>
+                                {months[0]!.label} – {months[11]!.label}
+                            </h3>
+                        </div>
                     </div>
 
-                    {/* Month selector */}
                     <div className="planner-months">
-                        {months.map(item => (
+                        {months.map(month => (
                             <button
-                                key={item.key}
+                                key={month.key}
                                 className={
-                                    selectedMonth === item.key
+                                    selectedMonth === month.key
                                         ? "planner-month active"
                                         : "planner-month"
                                 }
-                                onClick={() => setSelectedMonth(item.key)}
+                                onClick={() => setSelectedMonth(month.key)}
                             >
-                                {item.label}
+                                {month.label.split(" ")[0]}
                             </button>
                         ))}
                     </div>
 
-                    {/* Calendar table */}
                     <div className="planner-table-scroll">
                         <table className="year-planner-table">
                             <thead>
@@ -302,83 +455,120 @@ function AccountantEmployees() {
                             </thead>
 
                             <tbody>
-                            {departments.map(department => (
-                                <Fragment key={department}>
-                                    <tr className="planner-department-row">
+                            {groupedEmployees.map(group => (
+                                <>
+                                    <tr
+                                        className="planner-department-row"
+                                        key={`department-${group.department}`}
+                                    >
                                         <th colSpan={32}>
-                                            {department}
+                                            {group.department}
                                         </th>
                                     </tr>
 
-                                    {employees
-                                        .filter(
-                                            employee =>
-                                                employee.department === department
-                                        )
-                                        .map(employee => (
-                                            <tr key={employee.email}>
-                                                <th
-                                                    className="planner-employee-name"
-                                                    title={employee.email}
-                                                >
-                                                    {employee.name}
-                                                </th>
+                                    {group.employees.map(employee => (
+                                        <tr key={employee.id}>
+                                            <th
+                                                className="planner-employee-name"
+                                                title={employee.email}
+                                            >
+                                                {employee.fullName}
+                                            </th>
 
-                                                {Array.from(
-                                                    {length: 31},
-                                                    (_, index) => {
-                                                        const day = index + 1;
+                                            {Array.from(
+                                                {length: 31},
+                                                (_, index) => {
+                                                    const day = index + 1;
 
-                                                        const validDay =
-                                                            day <= daysInMonth;
+                                                    const validDay =
+                                                        day <= daysInMonth;
 
-                                                        const date = new Date(
-                                                            month.year,
-                                                            month.month,
+                                                    const date = new Date(
+                                                        selectedMonthData.year,
+                                                        selectedMonthData.month,
+                                                        day
+                                                    );
+
+                                                    const weekend =
+                                                        validDay &&
+                                                        (date.getDay() === 0 ||
+                                                            date.getDay() === 6);
+
+                                                    const vacation =
+                                                        validDay &&
+                                                        hasVacation(
+                                                            employee.id,
                                                             day
                                                         );
 
-                                                        const weekend =
-                                                            validDay &&
-                                                            (date.getDay() === 0 ||
-                                                                date.getDay() === 6);
+                                                    let cellClass = "planner-cell";
 
-                                                        const vacation =
-                                                            validDay &&
-                                                            hasVacation(
-                                                                employee.name,
-                                                                day
-                                                            );
-
-                                                        let cellClass = "planner-cell";
-
-                                                        if (!validDay) {
-                                                            cellClass += " invalid";
-                                                        } else if (vacation) {
-                                                            cellClass += " leave-f";
-                                                        } else if (weekend) {
-                                                            cellClass += " weekend";
-                                                        }
-
-                                                        return (
-                                                            <td
-                                                                key={day}
-                                                                className={cellClass}
-                                                                title={
-                                                                    vacation
-                                                                        ? `${employee.name}: Vacation on ${day} ${month.label}`
-                                                                        : `${day} ${month.label}`
-                                                                }
-                                                            >
-                                                                {vacation ? "F" : ""}
-                                                            </td>
-                                                        );
+                                                    if (!validDay) {
+                                                        cellClass += " invalid";
+                                                    } else if (vacation) {
+                                                        cellClass += " leave-f";
+                                                    } else if (weekend) {
+                                                        cellClass += " weekend";
                                                     }
-                                                )}
-                                            </tr>
-                                        ))}
-                                </Fragment>
+
+                                                    return (
+                                                        <td
+                                                            key={day}
+                                                            className={cellClass}
+                                                            title={
+                                                                vacation
+                                                                    ? `${employee.fullName}: Approved vacation on ${day} ${selectedMonthData.label}`
+                                                                    : `${day} ${selectedMonthData.label}`
+                                                            }
+                                                        >
+                                                            {vacation ? "F" : ""}
+                                                        </td>
+                                                    );
+                                                }
+                                            )}
+                                        </tr>
+                                    ))}
+                                </>
                             ))}
+
+                            {unassignedEmployees.length > 0 && (
+                                <>
+                                    <tr className="planner-department-row">
+                                        <th colSpan={32}>
+                                            No department
+                                        </th>
+                                    </tr>
+
+                                    {unassignedEmployees.map(employee => (
+                                        <tr key={employee.id}>
+                                            <th className="planner-employee-name">
+                                                {employee.fullName}
+                                            </th>
+
+                                            {Array.from(
+                                                {length: 31},
+                                                (_, index) => (
+                                                    <td
+                                                        key={index}
+                                                        className={
+                                                            index + 1 > daysInMonth
+                                                                ? "planner-cell invalid"
+                                                                : hasVacation(employee.id, index + 1)
+                                                                    ? "planner-cell leave-f"
+                                                                    : "planner-cell"
+                                                        }
+                                                    >
+                                                        {index + 1 <= daysInMonth &&
+                                                        hasVacation(employee.id, index + 1)
+                                                            ? "F"
+                                                            : ""}
+                                                    </td>
+                                                )
+                                            )}
+                                        </tr>
+                                    ))}
+                                </>
+                            )}
                             </tbody>
                         </table>
                     </div>
@@ -386,7 +576,7 @@ function AccountantEmployees() {
                     <div className="planner-legend">
                         <span>
                             <i className="legend-swatch legend-holiday"/>
-                            F = Vacation
+                            F = Approved vacation
                         </span>
 
                         <span>
@@ -394,7 +584,6 @@ function AccountantEmployees() {
                             Weekend
                         </span>
                     </div>
-
                 </section>
             )}
         </div>

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import {useEffect, useState} from "react";
+import {apiRequest} from "../api";
 
 type CalendarView = "company" | "personal";
 type SummaryEventType = "approved" | "company-holiday" | "pending";
@@ -28,7 +29,9 @@ interface CalendarDay {
     isToday: boolean;
 }
 
-const EMPLOYEE_COUNT = 22;
+type CalendarPageProps = {
+    accountantView?: boolean;
+};
 
 const eventLabels: Record<CalendarEventType, string> = {
     "company-holiday": "Company holiday",
@@ -56,11 +59,10 @@ function addDays(date: Date, amount: number): Date {
 function getCalendarDays(year: number, month: number): CalendarDay[] {
     const firstDay = new Date(year, month, 1);
     const startOffset = (firstDay.getDay() + 6) % 7;
-
     const startDate = new Date(year, month, 1 - startOffset);
     const todayKey = formatDateKey(new Date());
 
-    return Array.from({ length: 42 }, (_, index) => {
+    return Array.from({length: 42}, (_, index) => {
         const date = addDays(startDate, index);
         const dateKey = formatDateKey(date);
 
@@ -73,119 +75,77 @@ function getCalendarDays(year: number, month: number): CalendarDay[] {
     });
 }
 
-function createSampleEvents(): CalendarEvent[] {
-    const today = new Date();
-
-    const date = (offset: number) =>
-        formatDateKey(addDays(today, offset));
-
-    // Placeholder events, will be replaced with real data n stuff from the backend soon 
-    return [
-        // Company holiday lasting three days
-        {
-            id: "1",
-            startDate: date(12),
-            endDate: date(14),
-            title: "Company holiday",
-            type: "company-holiday",
-        },
-
-        // Colleague's holiday lasting five days
-        {
-            id: "2",
-            startDate: date(3),
-            endDate: date(7),
-            title: "Holiday",
-            type: "approved",
-            employeeName: "Employee A",
-        },
-
-        // Another colleague's shorter holiday
-        {
-            id: "3",
-            startDate: date(5),
-            endDate: date(6),
-            title: "Holiday",
-            type: "approved",
-            employeeName: "Employee B",
-        },
-
-        // Signed-in employee's approved holiday
-        {
-            id: "4",
-            startDate: date(8),
-            endDate: date(10),
-            title: "Holiday",
-            type: "approved",
-            hours: 22.5,
-        },
-
-        // Another approved holiday for the signed-in employee (to check the list view)
-        {
-            id: "9",
-            startDate: date(18),
-            endDate: date(19),
-            title: "Holiday",
-            type: "approved",
-            hours: 15,
-        },
-
-        // Signed-in employee's pending request
-        {
-            id: "5",
-            startDate: date(16),
-            endDate: date(17),
-            title: "Holiday request",
-            type: "pending",
-            hours: 15,
-        },
-
-        // Signed-in employee's completed holiday
-        {
-            id: "6",
-            startDate: date(-5),
-            endDate: date(-3),
-            title: "Completed holiday",
-            type: "completed",
-            hours: 22.5,
-        },
-
-        // Signed-in employee's rejected request
-        {
-            id: "7",
-            startDate: date(20),
-            endDate: date(20),
-            title: "Holiday request",
-            type: "rejected",
-            hours: 7.5,
-        },
-
-        // Signed-in employee's cancelled request
-        {
-            id: "8",
-            startDate: date(22),
-            endDate: date(23),
-            title: "Holiday request",
-            type: "cancelled",
-            hours: 15,
-        },
-    ];
-}
-
-type CalendarPageProps = {
-    accountantView?: boolean;
-};
-
-function CalendarPage({ accountantView = false }: CalendarPageProps) {
+function CalendarPage({accountantView = false}: CalendarPageProps) {
     const [view, setView] = useState<CalendarView>("company");
     const [currentDate, setCurrentDate] = useState(new Date());
-
     const [selectedDate, setSelectedDate] = useState(
         formatDateKey(new Date())
     );
 
-    const [events] = useState<CalendarEvent[]>(createSampleEvents);
-    const [summaryListType, setSummaryListType] = useState<SummaryEventType | null>(null);
+    const [events, setEvents] = useState<CalendarEvent[]>([]);
+    const [employeeCount, setEmployeeCount] = useState(0);
+
+    const [calendarLoading, setCalendarLoading] = useState(accountantView);
+    const [calendarError, setCalendarError] = useState("");
+
+    const [summaryListType, setSummaryListType] =
+        useState<SummaryEventType | null>(null);
+
+    useEffect(() => {
+        if (!accountantView) return;
+
+        let cancelled = false;
+
+        async function loadAccountantCalendar() {
+            setCalendarLoading(true);
+            setCalendarError("");
+
+            try {
+                const [calendarResponse, employeeResponse] =
+                    await Promise.all([
+                        apiRequest("/api/accountant/calendar-events"),
+                        apiRequest("/api/accountant/employees"),
+                    ]);
+
+                if (!calendarResponse.ok) {
+                    throw new Error("Could not load company calendar");
+                }
+
+                if (!employeeResponse.ok) {
+                    throw new Error("Could not load employee information");
+                }
+
+                const calendarData: CalendarEvent[] =
+                    await calendarResponse.json();
+
+                const employeeData: { id: string }[] =
+                    await employeeResponse.json();
+
+                if (!cancelled) {
+                    setEvents(calendarData);
+                    setEmployeeCount(employeeData.length);
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    setCalendarError(
+                        error instanceof Error
+                            ? error.message
+                            : "Could not load calendar information"
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setCalendarLoading(false);
+                }
+            }
+        }
+
+        void loadAccountantCalendar();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [accountantView]);
 
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
@@ -227,17 +187,14 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
         if (view === "company") {
             return (
                 event.type === "company-holiday" ||
-                (event.type === "approved" &&
-                    Boolean(event.employeeName))
+                event.type === "approved"
             );
         }
 
-        // Company holidays are visible in both views
         if (event.type === "company-holiday") {
             return true;
         }
 
-        // Only the signed-in employee's requests are shown here
         return !event.employeeName;
     }
 
@@ -248,6 +205,7 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                 isEventOnDate(event, dateKey)
         );
     }
+
     function getSummaryEvents(type: SummaryEventType): CalendarEvent[] {
         const monthStart = formatDateKey(new Date(year, month, 1));
         const monthEnd = formatDateKey(new Date(year, month + 1, 0));
@@ -256,12 +214,9 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
             .filter((event) => {
                 const isCorrectType = event.type === type;
 
-                // Only show the signed-in employee's own requests
-                // in the personal summary
                 const isPersonalEvent =
                     type === "company-holiday" || !event.employeeName;
 
-                // Include events that overlap the selected month
                 const overlapsMonth =
                     event.startDate <= monthEnd &&
                     event.endDate >= monthStart;
@@ -272,7 +227,9 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                     overlapsMonth
                 );
             })
-            .sort((a, b) => a.startDate.localeCompare(b.startDate));
+            .sort((a, b) =>
+                a.startDate.localeCompare(b.startDate)
+            );
     }
 
     function selectSummaryEvent(event: CalendarEvent) {
@@ -285,10 +242,9 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
 
     function handleSummaryCardClick(type: SummaryEventType) {
         const matchingEvents = getSummaryEvents(type);
-        const event = matchingEvents[0];
 
-        if (matchingEvents.length === 1 && event) {
-            selectSummaryEvent(event);
+        if (matchingEvents.length === 1 && matchingEvents[0]) {
+            selectSummaryEvent(matchingEvents[0]);
             return;
         }
 
@@ -311,16 +267,18 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
     }
 
     function getAbsenceCount(dateKey: string): number {
-        return events.filter(
-            (event) =>
-                event.type === "approved" &&
-                Boolean(event.employeeName) &&
-                isEventOnDate(event, dateKey)
-        ).length;
-    }
+        const absentEmployees = new Set(
+            events
+                .filter(
+                    (event) =>
+                        event.type === "approved" &&
+                        Boolean(event.employeeName?.trim()) &&
+                        isEventOnDate(event, dateKey)
+                )
+                .map((event) => event.employeeName!.trim())
+        );
 
-    function getSelectedDateEvents(): CalendarEvent[] {
-        return getEventsForDate(selectedDate);
+        return absentEmployees.size;
     }
 
     function getEventSegment(
@@ -346,14 +304,9 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
         year: "numeric",
     });
 
-    const visibleEvents = getSelectedDateEvents();
+    const visibleEvents = getEventsForDate(selectedDate);
     const absenceCount = getAbsenceCount(selectedDate);
-
-    const personalEvents = events.filter(
-        (event) =>
-            event.type !== "company-holiday" &&
-            !event.employeeName
-    );
+    const presentCount = Math.max(0, employeeCount - absenceCount);
 
     return (
         <div className="calendar-page">
@@ -364,14 +317,12 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                     <span className="eyebrow">HOLIDAY PLANNER</span>
                     <h2>Holiday Calendar</h2>
                     <p>
-                        Keep track of company holidays and your
-                        own planned time off
+                        Keep track of company holidays and planned time off
                     </p>
                 </div>
             </div>
 
             {/* Calendar tabs */}
-
             <div className="calendar-tabs">
                 <button
                     type="button"
@@ -406,27 +357,30 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                 )}
             </div>
 
-
             {/* Company summary */}
-            {view === "company" && (
+            {view === "company" && accountantView && (
                 <div className="calendar-summary">
                     <div className="summary-card">
                         <span>Employees away</span>
-                        <strong>{absenceCount}</strong>
+                        <strong>
+                            {calendarLoading ? "—" : absenceCount}
+                        </strong>
                         <small>On the selected date</small>
                     </div>
 
                     <div className="summary-card">
                         <span>Employees present</span>
                         <strong>
-                            {EMPLOYEE_COUNT - absenceCount}
+                            {calendarLoading ? "—" : presentCount}
                         </strong>
                         <small>On the selected date</small>
                     </div>
 
                     <div className="summary-card">
                         <span>Total employees</span>
-                        <strong>{EMPLOYEE_COUNT}</strong>
+                        <strong>
+                            {calendarLoading ? "—" : employeeCount}
+                        </strong>
                     </div>
                 </div>
             )}
@@ -487,9 +441,7 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
 
                     <div className="summary-event-picker-header">
                         <div>
-                <span className="eyebrow">
-                    THIS MONTH
-                </span>
+                            <span className="eyebrow">THIS MONTH</span>
 
                             <h3>
                                 {summaryListType === "approved"
@@ -527,23 +479,21 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                                     className="summary-event-option"
                                     onClick={() => selectSummaryEvent(event)}
                                 >
-                        <span
-                            className={`legend-dot ${event.type}`}
-                        />
+                                    <span
+                                        className={`legend-dot ${event.type}`}
+                                    />
 
                                     <span className="summary-event-option-info">
-                            <strong>
-                                {event.title}
-                            </strong>
+                                        <strong>{event.title}</strong>
 
-                            <small>
-                                {formatEventDateRange(event)}
-                            </small>
-                        </span>
+                                        <small>
+                                            {formatEventDateRange(event)}
+                                        </small>
+                                    </span>
 
                                     <span className="summary-event-arrow">
-                            ›
-                        </span>
+                                        ›
+                                    </span>
                                 </button>
                             ))}
                         </div>
@@ -592,6 +542,19 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                         </div>
                     </div>
 
+                    {/* Loading and error messages */}
+                    {calendarLoading && (
+                        <p className="no-events">
+                            Loading calendar...
+                        </p>
+                    )}
+
+                    {calendarError && (
+                        <p className="no-events">
+                            {calendarError}
+                        </p>
+                    )}
+
                     {/* Weekday headings and calendar dates */}
                     <div className="calendar-grid">
                         {[
@@ -612,12 +575,8 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                         ))}
 
                         {calendarDays.map((day) => {
-                            const dayEvents = getEventsForDate(
-                                day.dateKey
-                            );
-
-                            const isSelected =
-                                selectedDate === day.dateKey;
+                            const dayEvents = getEventsForDate(day.dateKey);
+                            const isSelected = selectedDate === day.dateKey;
 
                             return (
                                 <button
@@ -640,6 +599,7 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                                     </span>
 
                                     {view === "company" &&
+                                        accountantView &&
                                         getAbsenceCount(day.dateKey) > 0 && (
                                             <span className="absence-count">
                                                 {getAbsenceCount(day.dateKey)} away
@@ -648,16 +608,14 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
 
                                     <div className="calendar-day-events">
                                         {dayEvents.map((event) => {
-                                            const segment =
-                                                getEventSegment(
-                                                    event,
-                                                    day.dateKey
-                                                );
+                                            const segment = getEventSegment(
+                                                event,
+                                                day.dateKey
+                                            );
 
                                             const eventTitle =
                                                 view === "company"
-                                                    ? event.type ===
-                                                    "company-holiday"
+                                                    ? event.type === "company-holiday"
                                                         ? event.title
                                                         : event.employeeName ?? "Holiday"
                                                     : eventLabels[event.type];
@@ -690,44 +648,44 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                         {view === "company" ? (
                             <>
                                 <span>
-                                    <i className="legend-dot company-holiday" />
+                                    <i className="legend-dot company-holiday"/>
                                     Company holiday
                                 </span>
 
                                 <span>
-                                    <i className="legend-dot approved" />
+                                    <i className="legend-dot approved"/>
                                     Approved absence
                                 </span>
                             </>
                         ) : (
                             <>
                                 <span>
-                                    <i className="legend-dot company-holiday" />
+                                    <i className="legend-dot company-holiday"/>
                                     Company holiday
                                 </span>
 
                                 <span>
-                                    <i className="legend-dot pending" />
+                                    <i className="legend-dot pending"/>
                                     Pending
                                 </span>
 
                                 <span>
-                                    <i className="legend-dot approved" />
+                                    <i className="legend-dot approved"/>
                                     Approved
                                 </span>
 
                                 <span>
-                                    <i className="legend-dot completed" />
+                                    <i className="legend-dot completed"/>
                                     Completed
                                 </span>
 
                                 <span>
-                                    <i className="legend-dot rejected" />
+                                    <i className="legend-dot rejected"/>
                                     Rejected
                                 </span>
 
                                 <span>
-                                    <i className="legend-dot cancelled" />
+                                    <i className="legend-dot cancelled"/>
                                     Cancelled
                                 </span>
                             </>
@@ -737,29 +695,29 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
 
                 {/* Selected date details */}
                 <aside className="calendar-details">
-                    <span className="eyebrow">
-                        SELECTED DATE
-                    </span>
+                    <span className="eyebrow">SELECTED DATE</span>
 
                     <h3>{selectedDateFormatted}</h3>
 
-                    {view === "company" && (
+                    {view === "company" && accountantView && (
                         <div className="daily-stats">
                             <div>
                                 <span>Employees away</span>
-                                <strong>{absenceCount}</strong>
+                                <strong>
+                                    {calendarLoading ? "—" : absenceCount}
+                                </strong>
                             </div>
 
                             <div>
                                 <span>Employees present</span>
                                 <strong>
-                                    {EMPLOYEE_COUNT - absenceCount}
+                                    {calendarLoading ? "—" : presentCount}
                                 </strong>
                             </div>
                         </div>
                     )}
 
-                    <div className="details-divider" />
+                    <div className="details-divider"/>
 
                     <h4>
                         {view === "company"
@@ -767,7 +725,15 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                             : "My holiday activity"}
                     </h4>
 
-                    {visibleEvents.length === 0 ? (
+                    {calendarLoading ? (
+                        <p className="no-events">
+                            Loading events...
+                        </p>
+                    ) : calendarError ? (
+                        <p className="no-events">
+                            Could not load calendar events.
+                        </p>
+                    ) : visibleEvents.length === 0 ? (
                         <p className="no-events">
                             No calendar events for this date.
                         </p>
@@ -785,10 +751,9 @@ function CalendarPage({ accountantView = false }: CalendarPageProps) {
                                     <div>
                                         <strong>
                                             {view === "company"
-                                                ? event.type ===
-                                                "company-holiday"
+                                                ? event.type === "company-holiday"
                                                     ? event.title
-                                                    : event.employeeName
+                                                    : event.employeeName ?? "Holiday"
                                                 : eventLabels[event.type]}
                                         </strong>
 

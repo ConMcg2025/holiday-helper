@@ -12,8 +12,8 @@ public sealed class HolidayRequest
     [Column("employee_user_id")]
     public Guid EmployeeUserId { get; set; }
 
-    // These are separate statutory balances and must not be combined.
-    // Allowed values: Weeks1To5 or Week6.
+    // Separate balances; do not combine these
+    // Allowed values: Weeks1To5 or Week6
     [Column("account_type")]
     [NotNull]
     public string AccountType { get; set; } = string.Empty;
@@ -27,13 +27,17 @@ public sealed class HolidayRequest
     [Column("requested_hours")]
     public decimal RequestedHours { get; set; }
 
-    // Allowed values: Pending, Approved or Declined.
+    // Allowed values: Pending, Approved or Declined
     [Column("status")]
     [NotNull]
     public string Status { get; set; } = "Pending";
 
     [Column("employee_comment")]
     public string? EmployeeComment { get; set; }
+
+    // The accountant's explanation when declining a request
+    [Column("decline_comment")]
+    public string? DeclineComment { get; set; }
 
     [Column("created_at_utc")]
     public DateTime CreatedAtUtc { get; set; }

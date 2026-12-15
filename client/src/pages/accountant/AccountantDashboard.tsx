@@ -1,40 +1,161 @@
+import {useCallback, useEffect, useState} from "react";
 import {Link} from "react-router";
+import {apiRequest} from "../../api";
+
+type Employee = {
+    id: string;
+    fullName: string;
+};
+
+type HolidayRequest = {
+    id: string;
+    employeeName: string;
+    employeeEmail: string;
+    accountType: string;
+    startDate: string;
+    endDate: string;
+    requestedHours: number;
+    status: string;
+};
+
+type HolidayBalance = {
+    employeeUserId: string;
+    employeeName: string;
+    accountType: string;
+    usageEnd: string;
+    remainingHours: number;
+};
+
 function AccountantDashboard() {
+    const [employees, setEmployees] = useState<Employee[]>([]);
+    const [requests, setRequests] = useState<HolidayRequest[]>([]);
+    const [balances, setBalances] = useState<HolidayBalance[]>([]);
+
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const loadDashboard = useCallback(async () => {
+        setLoading(true);
+        setError("");
+
+        try {
+            const [
+                employeeResponse,
+                requestResponse,
+                balanceResponse
+            ] = await Promise.all([
+                apiRequest("/api/accountant/employees"),
+                apiRequest("/api/accountant/holiday-requests?status=Pending"),
+                apiRequest("/api/accountant/employees/holiday-balances")
+            ]);
+
+            if (!employeeResponse.ok) {
+                throw new Error("Could not load employee information:(");
+            }
+
+            if (!requestResponse.ok) {
+                throw new Error("Could not load pending requests:(");
+            }
+
+            if (!balanceResponse.ok) {
+                throw new Error("Could not load holiday balances:(");
+            }
+
+            setEmployees(await employeeResponse.json());
+            setRequests(await requestResponse.json());
+            setBalances(await balanceResponse.json());
+
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not load dashboard information:("
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadDashboard();
+    }, [loadDashboard]);
+
+    const today = new Date().toISOString().slice(0, 10);
+
+    const ninetyDaysFromNow = new Date();
+    ninetyDaysFromNow.setDate(ninetyDaysFromNow.getDate() + 90);
+
+    const expiryLimit = ninetyDaysFromNow.toISOString().slice(0, 10);
+
+    const expiringBalances = balances.filter(balance =>
+        balance.remainingHours > 0 &&
+        balance.usageEnd >= today &&
+        balance.usageEnd <= expiryLimit
+    );
+
+    const upcomingRequests = requests.slice(0, 5);
+
     return (
         <div className="accountant-page">
-            <div className="accountant-intro">
+            <div className="accountant-page-heading">
                 <div>
                     <p className="eyebrow">WORK QUEUE</p>
-                    <h2>Welcome back</h2>
+
+                    <h2>Quick overview</h2>
+
                     <p className="muted-text">
-                        A quick overview of items that may need your attention
+                        Welcome back
                     </p>
                 </div>
             </div>
 
+            {error && (
+                <p className="admin-error" role="alert">
+                    {error}
+                </p>
+            )}
+
             <div className="accountant-stat-grid">
                 <article className="accountant-stat-card">
                     <span>Pending holiday requests</span>
-                    <strong>4</strong>
+
+                    <strong>
+                        {loading ? "—" : requests.length}
+                    </strong>
+
                     <small>Waiting for a decision</small>
                 </article>
 
                 <article className="accountant-stat-card">
                     <span>Transfer requests</span>
-                    <strong>1</strong>
-                    <small>Written agreement to review</small>
+
+                    <strong>Noffin yet</strong>
+
+                    <small>
+                        Transfer request functionality is not implemented yet
+                    </small>
                 </article>
 
                 <article className="accountant-stat-card">
                     <span>Employees</span>
-                    <strong>38</strong>
-                    <small>Active employee accounts</small>
+
+                    <strong>
+                        {loading ? "—" : employees.length}
+                    </strong>
+
+                    <small>Employee accounts</small>
                 </article>
 
                 <article className="accountant-stat-card warning-stat">
                     <span>Upcoming expiry</span>
-                    <strong>6</strong>
-                    <small>Balances to review</small>
+
+                    <strong>
+                        {loading ? "—" : expiringBalances.length}
+                    </strong>
+
+                    <small>
+                        Holiday accounts expiring within 90 days
+                    </small>
                 </article>
             </div>
 
@@ -44,40 +165,93 @@ function AccountantDashboard() {
                         <p className="eyebrow">TO DO</p>
                         <h3>Needs your attention</h3>
                     </div>
-                    <Link to="/accountant/requests" className="text-link">
+
+                    <Link
+                        to="/accountant/requests"
+                        className="text-link"
+                    >
                         View all requests →
                     </Link>
                 </div>
 
-                <div className="accountant-action-list">
-                    <div className="accountant-action-row">
-                        <span className="status-dot pending-dot"/>
-                        <div>
-                            <strong>Holiday request · Harry Potter</strong>
-                            <small>12–16 January 2027 · Weeks 1–5</small>
-                        </div>
-                        <span className="status-pill pending-pill">Pending</span>
-                    </div>
+                {loading ? (
+                    <p className="muted-text">
+                        Loading pending requests...
+                    </p>
+                ) : upcomingRequests.length > 0 ? (
+                    <div className="accountant-action-list">
+                        {upcomingRequests.map(request => (
+                            <div
+                                className="accountant-action-row"
+                                key={request.id}
+                            >
+                                <span className="status-dot pending-dot"/>
 
-                    <div className="accountant-action-row">
-                        <span className="status-dot pending-dot"/>
-                        <div>
-                            <strong>Transfer request · Karsten Ree</strong>
-                            <small>Up to 5 days · Written agreement attached</small>
-                        </div>
-                        <span className="status-pill pending-pill">Pending</span>
-                    </div>
+                                <div>
+                                    <strong>
+                                        Holiday request · {request.employeeName}
+                                    </strong>
 
-                    <div className="accountant-action-row">
-                        <span className="status-dot warning-dot"/>
-                        <div>
-                            <strong>Expiry review · 3 employees</strong>
-                            <small>Weeks 1–5 balances expire 31 December</small>
-                        </div>
-                        <Link to="/accountant/resources" className="text-link">
-                            Review
-                        </Link>
+                                    <small>
+                                        {request.startDate} – {request.endDate}
+                                        {" · "}
+                                        {request.accountType}
+                                    </small>
+                                </div>
+
+                                <span className="status-pill pending-pill">
+                                    Pending
+                                </span>
+                            </div>
+                        ))}
                     </div>
+                ) : (
+                    <p className="muted-text">
+                        There are currently no pending holiday requests
+                    </p>
+                )}
+            </section>
+
+            <section className="accountant-panel">
+                <div className="accountant-panel-heading">
+                    <div>
+                        <p className="eyebrow">QUICK ACCESS</p>
+                        <h3>Accountant tools</h3>
+                    </div>
+                </div>
+
+                <div className="admin-quick-links">
+                    <Link
+                        to="/accountant/requests"
+                        className="admin-quick-link"
+                    >
+                        <strong>Review requests</strong>
+                        <span>Approve or decline holiday requests</span>
+                    </Link>
+
+                    <Link
+                        to="/accountant/employees"
+                        className="admin-quick-link"
+                    >
+                        <strong>Employees</strong>
+                        <span>View employee information and schedules</span>
+                    </Link>
+
+                    <Link
+                        to="/accountant/resources"
+                        className="admin-quick-link"
+                    >
+                        <strong>Expiring holiday</strong>
+                        <span>Review upcoming balance expiry dates</span>
+                    </Link>
+
+                    <Link
+                        to="/accountant/history"
+                        className="admin-quick-link"
+                    >
+                        <strong>Activity history</strong>
+                        <span>View recorded accountant decisions</span>
+                    </Link>
                 </div>
             </section>
         </div>
