@@ -5,6 +5,7 @@ using API;
 using Infrastructure.Entities;
 using LinqToDB;
 using LinqToDB.Data;
+using LinqToDB.Async;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
@@ -87,100 +88,300 @@ builder.Services.AddAuthorization(options =>
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
+{
     app.MapOpenApi();
+
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint(
+            "/openapi/v1.json",
+            "Holiday Helper API v1");
+    });
+}
+
 
 if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
+
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapPost("/api/auth/login", async (
-    LoginRequest request,
-    AuthenticationService authentication,
-    CancellationToken cancellationToken) =>
-{
-    if (string.IsNullOrWhiteSpace(request.Email) ||
-        string.IsNullOrEmpty(request.Password))
-        return Results.BadRequest(new { message = "Email and password are required." });
+        LoginRequest request,
+        AuthenticationService authentication,
+        CancellationToken cancellationToken) =>
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) ||
+            string.IsNullOrEmpty(request.Password))
+            return Results.BadRequest(new { message = "Email and password are required." });
 
-    var result = await authentication.LoginAsync(
-        request.Email, request.Password, cancellationToken);
+        var result = await authentication.LoginAsync(
+            request.Email, request.Password, cancellationToken);
 
-    return result is null
-        ? Results.Unauthorized()
-        : Results.Ok(result);
-})
-.AllowAnonymous()
-.WithName("Login")
-.WithSummary("Authenticate a user and issue a JWT access token.");
+        return result is null
+            ? Results.Unauthorized()
+            : Results.Ok(result);
+    })
+    .AllowAnonymous()
+    .WithName("Login")
+    .WithSummary("Authenticate a user and issue a JWT access token.");
 
 var accountant = app.MapGroup("/api/accountant")
     .RequireAuthorization("AccountantOnly")
     .WithTags("Accountant");
 
 accountant.MapGet("/holiday-requests", async (
-    string? status,
-    AccountantService service,
-    CancellationToken cancellationToken) =>
-{
-    try
+        string? status,
+        AccountantService service,
+        CancellationToken cancellationToken) =>
     {
-        var requests = await service.GetRequestsAsync(status, cancellationToken);
-        return Results.Ok(requests);
-    }
-    catch (ArgumentException exception)
-    {
-        return Results.BadRequest(new { message = exception.Message });
-    }
-})
-.WithName("GetHolidayRequests")
-.WithSummary("List holiday requests, optionally filtered by status.");
+        try
+        {
+            var requests = await service.GetRequestsAsync(status, cancellationToken);
+            return Results.Ok(requests);
+        }
+        catch (ArgumentException exception)
+        {
+            return Results.BadRequest(new { message = exception.Message });
+        }
+    })
+    .WithName("GetHolidayRequests")
+    .WithSummary("List holiday requests, optionally filtered by status.");
 
 accountant.MapGet("/holiday-requests/{requestId:guid}", async (
-    Guid requestId,
+        Guid requestId,
+        AccountantService service,
+        CancellationToken cancellationToken) =>
+    {
+        var request = await service.GetRequestAsync(requestId, cancellationToken);
+        return request is null ? Results.NotFound() : Results.Ok(request);
+    })
+    .WithName("GetHolidayRequest")
+    .WithSummary("Get the details of one holiday request.");
+
+// Retrieve calculated holiday balances for all employees
+accountant.MapGet("/employees/holiday-balances", async (
+        AccountantService service,
+        HolidayBalanceService balanceService,
+        CancellationToken ct) =>
+    {
+        var employees = await service.GetEmployeesAsync(ct);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var results = new List<object>();
+
+        // Process sequentially because the balance service uses
+        // transactions and a shared scoped SQL connection.
+        foreach (var employee in employees)
+        {
+            var balance = await balanceService.GetAsync(
+                employee.Id,
+                today,
+                ct
+            );
+
+            if (balance is null)
+                continue;
+
+            foreach (var account in balance.Accounts)
+            {
+                results.Add(new
+                {
+                    employeeUserId = employee.Id,
+                    employeeName = employee.FullName,
+                    employeeEmail = employee.Email,
+                    department = employee.Department,
+
+                    accountType = account.AccountType,
+
+                    earningStart = account.EarningStart,
+                    earningEnd = account.EarningEnd,
+
+                    usageStart = account.UsageStart,
+                    usageEnd = account.UsageEnd,
+
+                    accruedHours = account.AccruedHours,
+                    approvedHours = account.ApprovedHours,
+                    reservedHours = account.ReservedHours,
+                    remainingHours = account.RemainingHours,
+                    availableHours = account.AvailableHours
+                });
+            }
+        }
+
+        return Results.Ok(results);
+    })
+    .WithName("GetAccountantEmployeeHolidayBalances")
+    .WithSummary("Retrieve calculated holiday balances and expiry dates for all employees.");
+
+accountant.MapGet("/approved-allocations", async (
     AccountantService service,
     CancellationToken cancellationToken) =>
 {
-    var request = await service.GetRequestAsync(requestId, cancellationToken);
-    return request is null ? Results.NotFound() : Results.Ok(request);
-})
-.WithName("GetHolidayRequest")
-.WithSummary("Get the details of one holiday request.");
+    var allocations = await service.GetApprovedAllocationsAsync(
+        cancellationToken);
+
+    return Results.Ok(allocations);
+});
+
+accountant.MapGet("/decision-history", async (
+    AccountantService service,
+    CancellationToken cancellationToken) =>
+{
+    var history = await service.GetDecisionHistoryAsync(
+        cancellationToken);
+
+    return Results.Ok(history);
+});
+
+accountant.MapGet("/employees", async (
+        AccountantService service,
+        CancellationToken ct) =>
+    {
+        var employees = await service.GetEmployeesAsync(ct);
+        return Results.Ok(employees);
+    })
+    .WithName("GetAccountantEmployees")
+    .WithSummary("List employee accounts visible to accountants");
+
+accountant.MapGet("/employees/{employeeId:guid}/working-schedules",
+        async (
+            Guid employeeId,
+            AccountantService service,
+            CancellationToken ct) =>
+        {
+            var schedules = await service.GetEmployeeSchedulesAsync(
+                employeeId,
+                ct
+            );
+
+            return schedules is null
+                ? Results.NotFound()
+                : Results.Ok(schedules);
+        })
+    .WithName("GetAccountantEmployeeSchedules")
+    .WithSummary("Retrieve an employee's working schedule history");
+
+accountant.MapGet("/calendar-events", async (
+        AccountantService service,
+        AdminNonWorkingDayService calendarService,
+        CancellationToken ct) =>
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // Reuse the existing version-aware calendar service
+        var companyDays = await calendarService.ListAsync(
+            null,
+            null,
+            today,
+            false,
+            ct
+        );
+        
+        var requests = await service.GetRequestsAsync(null, ct);
+
+        var companyEvents = companyDays.Select(day => new
+        {
+            id = day.Id.ToString(),
+            startDate = day.CalendarDate,
+            endDate = day.CalendarDate,
+            title = day.Name,
+            type = "company-holiday",
+            employeeName = (string?)null
+        });
+
+        var employeeEvents = requests
+            .Where(request =>
+                request.Status == HolidayRequestStatuses.Approved ||
+                request.Status == HolidayRequestStatuses.Pending)
+            .Select(request => new
+            {
+                id = request.Id.ToString(),
+                startDate = request.StartDate,
+                endDate = request.EndDate,
+                title = "Holiday",
+                type = request.Status == HolidayRequestStatuses.Approved
+                    ? "approved"
+                    : "pending",
+                employeeName = (string?)request.EmployeeName
+            });
+
+        var events = companyEvents
+            .Concat(employeeEvents)
+            .OrderBy(item => item.startDate)
+            .ToArray();
+
+        return Results.Ok(events);
+    })
+    .WithName("GetAccountantCalendarEvents")
+    .WithSummary("Retrieve company holidays and employee holiday requests");
+
 
 accountant.MapPost("/holiday-requests/{requestId:guid}/approve", async (
-    Guid requestId,
-    ClaimsPrincipal principal,
-    AccountantService service,
-    CancellationToken cancellationToken) =>
-{
-    var userId = GetUserId(principal);
-    if (userId is null)
-        return Results.Unauthorized();
+        Guid requestId,
+        ClaimsPrincipal principal,
+        AccountantService service,
+        CancellationToken cancellationToken) =>
+    {
+        var userId = GetUserId(principal);
+        if (userId is null)
+            return Results.Unauthorized();
 
-    var result = await service.ApproveAsync(requestId, userId.Value, cancellationToken);
-    return MapDecisionResult(result);
-})
-.WithName("ApproveHolidayRequest")
-.WithSummary("Approve a pending holiday request.");
+        var result = await service.ApproveAsync(requestId, userId.Value, cancellationToken);
+        return MapDecisionResult(result);
+    })
+    .WithName("ApproveHolidayRequest")
+    .WithSummary("Approve a pending holiday request.");
+
 
 accountant.MapPost("/holiday-requests/{requestId:guid}/decline", async (
-    Guid requestId,
-    ClaimsPrincipal principal,
-    AccountantService service,
-    CancellationToken cancellationToken) =>
-{
-    var userId = GetUserId(principal);
-    if (userId is null)
-        return Results.Unauthorized();
+        Guid requestId,
+        DeclineHolidayRequestBody request,
+        ClaimsPrincipal principal,
+        AccountantService service,
+        CancellationToken cancellationToken) =>
+    {
+        var userId = GetUserId(principal);
+        if (userId is null)
+            return Results.Unauthorized();
 
-    var result = await service.DeclineAsync(requestId, userId.Value, cancellationToken);
-    return MapDecisionResult(result);
-})
-.WithName("DeclineHolidayRequest")
-.WithSummary("Decline a pending holiday request.");
+        if (string.IsNullOrWhiteSpace(request.Comment))
+            return Results.BadRequest(new
+            {
+                message = "A comment is required when declining a holiday request"
+            });
+
+        if (request.Comment.Trim().Length > 1000)
+            return Results.BadRequest(new
+            {
+                message = "The decline comment cannot exceed 1000 characters"
+            });
+
+        try
+        {
+            var result = await service.DeclineAsync(
+                requestId,
+                userId.Value,
+                request.Comment,
+                cancellationToken);
+
+            return MapDecisionResult(result);
+        }
+        catch (ArgumentException exception)
+        {
+            return Results.BadRequest(new
+            {
+                message = exception.Message
+            });
+        }
+    })
+    .WithName("DeclineHolidayRequest")
+    .WithSummary("Decline a pending holiday request and save a comment explaining the reason for the decline");
+
 
 app.MapAdminEmployeeEndpoints();
 app.MapAdminHolidayRuleEndpoints();
