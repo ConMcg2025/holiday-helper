@@ -8,6 +8,32 @@ namespace Service.Holiday;
 
 public sealed class HolidayRequestService(DataConnection database, HolidayBalanceService balances)
 {
+    public async Task<IReadOnlyList<EmployeeHolidayRequestDetails>> GetRequestsAsync(
+        Guid employeeId, string? status, CancellationToken ct)
+    {
+        var query = database.GetTable<HolidayRequest>().Where(x => x.EmployeeUserId == employeeId);
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!HolidayRequestStatuses.IsKnown(status))
+                throw new ArgumentException("Status must be Pending, Approved or Declined.", nameof(status));
+            query = query.Where(x => x.Status == status);
+        }
+        return await query.OrderByDescending(x => x.CreatedAtUtc).ThenBy(x => x.Id)
+            .Select(x => new EmployeeHolidayRequestDetails(x.Id, x.AccountType, x.StartDate,
+                x.EndDate, x.RequestedHours, x.Status, x.EmployeeComment, x.CreatedAtUtc, x.DecidedAtUtc))
+            .ToListAsync(ct);
+    }
+
+    public async Task<EmployeeHolidayRequestDetails?> GetRequestAsync(
+        Guid employeeId, Guid requestId, CancellationToken ct)
+    {
+        return await database.GetTable<HolidayRequest>()
+            .Where(x => x.EmployeeUserId == employeeId && x.Id == requestId)
+            .Select(x => new EmployeeHolidayRequestDetails(x.Id, x.AccountType, x.StartDate,
+                x.EndDate, x.RequestedHours, x.Status, x.EmployeeComment, x.CreatedAtUtc, x.DecidedAtUtc))
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<SubmittedHolidayRequest?> SubmitAsync(Guid employeeId, SubmitHolidayRequest input, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
@@ -111,6 +137,7 @@ public sealed class HolidayRequestService(DataConnection database, HolidayBalanc
             ct.ThrowIfCancellationRequested();
             var projection = await Project(date);
             var active = projection.Accounts.Where(x => x.UsageStart <= date && x.UsageEnd >= date).ToArray();
+            // A positive balance in a different earning period must not hide unpaid debt.
             if (projection.Accounts.Any(x => x.UsageEnd < date && x.RemainingHours < 0) ||
                 active.Any(x => x.AccountType == HolidayAccountTypes.Week6 && x.RemainingHours < 0) ||
                 active.Any(x => x.AccountType == HolidayAccountTypes.Weeks1To5 && x.EarningEnd <= date && x.RemainingHours < 0))
