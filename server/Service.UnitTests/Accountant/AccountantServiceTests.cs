@@ -8,6 +8,7 @@ public sealed class AccountantServiceTests
     [InlineData("Pending")]
     [InlineData("Approved")]
     [InlineData("Declined")]
+    [InlineData("Cancelled")]
     public void IsKnown_RecognisesSupportedStatus(string status)
     {
         Assert.True(HolidayRequestStatuses.IsKnown(status));
@@ -22,7 +23,6 @@ public sealed class AccountantServiceTests
     [InlineData("declined")]
     [InlineData("PENDING")]
     [InlineData(" Pending ")]
-    [InlineData("Cancelled")]
     [InlineData("Rejected")]
     [InlineData("Unknown")]
     public void IsKnown_RejectsUnsupportedStatus(string? status)
