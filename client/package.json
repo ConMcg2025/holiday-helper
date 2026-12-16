@@ -7,7 +7,7 @@
     "dev": "bun --hot src/index.ts",
     "build": "tsc --noEmit && bun build ./index.html --outdir=dist --target=browser --minify",
     "start": "NODE_ENV=production bun src/index.ts",
-    "api:generate": "swagger-typescript-api generate --path http://localhost:5039/openapi/v1.json --output ./src/api/generated --name Api.ts --http-client fetch"
+    "api:generate": "swagger-typescript-api generate --path http://localhost:5039/openapi/v1.json --output ./src/api/generated --name Api.ts"
   },
   "dependencies": {
     "axios": "^1.22.0",
