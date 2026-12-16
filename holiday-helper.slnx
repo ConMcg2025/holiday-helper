@@ -2,6 +2,7 @@
   <Folder Name="/server/">
     <Project Path="server/API/API.csproj" />
     <Project Path="server/Infrastructure/Infrastructure.csproj" />
+    <Project Path="server/Service.IntegrationTests/Service.IntegrationTests.csproj" />
     <Project Path="server/Service.UnitTests/Service.UnitTests.csproj" />
     <Project Path="server/Service/Service.csproj" />
   </Folder>
