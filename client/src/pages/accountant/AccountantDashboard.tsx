@@ -29,6 +29,7 @@ type HolidayBalance = {
 function AccountantDashboard() {
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [requests, setRequests] = useState<HolidayRequest[]>([]);
+    const [transfers, setTransfers] = useState<{status:string}[]>([]);
     const [balances, setBalances] = useState<HolidayBalance[]>([]);
 
     const [loading, setLoading] = useState(true);
@@ -42,11 +43,12 @@ function AccountantDashboard() {
             const [
                 employeeResponse,
                 requestResponse,
-                balanceResponse
+                balanceResponse, transferResponse
             ] = await Promise.all([
                 apiRequest("/api/accountant/employees"),
                 apiRequest("/api/accountant/holiday-requests?status=Pending"),
-                apiRequest("/api/accountant/employees/holiday-balances")
+                apiRequest("/api/accountant/employees/holiday-balances"),
+                apiRequest("/api/accountant/transfers")
             ]);
 
             if (!employeeResponse.ok) {
@@ -64,6 +66,8 @@ function AccountantDashboard() {
             setEmployees(await employeeResponse.json());
             setRequests(await requestResponse.json());
             setBalances(await balanceResponse.json());
+            if (!transferResponse.ok) throw new Error("Could not load transfers.");
+            setTransfers(await transferResponse.json());
 
         } catch (err) {
             setError(
@@ -129,10 +133,10 @@ function AccountantDashboard() {
                 <article className="accountant-stat-card">
                     <span>Transfer requests</span>
 
-                    <strong>None</strong>
+                    <strong>{loading ? "—" : transfers.filter(t=>t.status==="Pending").length}</strong>
 
                     <small>
-                        Transfer request functionality is not implemented yet
+                        Waiting for a decision
                     </small>
                 </article>
 

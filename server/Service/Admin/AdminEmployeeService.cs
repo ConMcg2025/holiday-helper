@@ -160,9 +160,8 @@ public sealed class AdminEmployeeService(DataConnection database, IPasswordHashe
         if (await database.GetTable<WorkingSchedule>()
                 .AnyAsync(x => x.EmployeeUserId == id && x.EffectiveFrom >= request.EffectiveFrom, ct))
             throw new EmployeeConflictException("New schedules must start after the latest registered schedule");
-        // Until balance recalculation is implemented, do not invalidate existing requests.
         if (await database.GetTable<HolidayRequest>()
-                .AnyAsync(x => x.EmployeeUserId == id && x.EndDate >= request.EffectiveFrom && x.Status != "Declined",
+                .AnyAsync(x => x.EmployeeUserId == id && x.EndDate >= request.EffectiveFrom && x.Status != "Declined" && x.Status != "Cancelled",
                     ct))
             throw new EmployeeConflictException("A holiday request overlaps the proposed schedule period");
         var result = await InsertSchedule(id, request.EffectiveFrom, request.WorkingDays, ct);

@@ -1,3 +1,5 @@
+import TransferPanel from "../../components/TransferPanel";
+import CancellationPanel from "../../components/CancellationPanel";
 import {useCallback, useEffect, useState} from "react";
 import {apiRequest} from "../../api";
 
@@ -236,8 +238,6 @@ function AccountantRequests() {
         }
     }
 
-    // The current backend provides holiday requests only.
-    // Keep the original Transfer filter without showing invented records.
     const visibleRequests = requests.filter(
         () => filter === "All" || filter === "Holiday"
     );
@@ -422,15 +422,15 @@ function AccountantRequests() {
                         </article>
                     ))}
 
-                    {visibleRequests.length === 0 && (
+                    {filter !== "Transfer" && visibleRequests.length === 0 && (
                         <p className="muted-text">
-                            {filter === "Transfer"
-                                ? "Transfer requests are not available yet"
-                                : "No requests in this category"}
+                            No requests in this category
                         </p>
                     )}
                 </div>
             )}
+            {filter !== "Transfer" && <CancellationPanel accountant onChanged={loadRequests}/>}
+            {filter !== "Holiday" && <TransferPanel accountant onChanged={loadRequests}/>}
         </div>
     );
 }

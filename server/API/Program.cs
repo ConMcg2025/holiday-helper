@@ -53,6 +53,8 @@ builder.Services.AddScoped<AdminNonWorkingDayService>();
 builder.Services.AddScoped<HolidayAccrualService>();
 builder.Services.AddScoped<HolidayBalanceService>();
 builder.Services.AddScoped<HolidayRequestService>();
+builder.Services.AddScoped<HolidayCancellationService>();
+builder.Services.AddScoped<HolidayTransferService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -293,7 +295,6 @@ accountant.MapGet("/calendar-events", async (
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        // Reuse the existing version-aware calendar service
         var companyDays = await calendarService.ListAsync(
             null,
             null,
@@ -407,6 +408,8 @@ app.MapAdminEmployeeEndpoints();
 app.MapAdminHolidayRuleEndpoints();
 app.MapAdminNonWorkingDayEndpoints();
 app.MapEmployeeHolidayEndpoints();
+app.MapHolidayCancellationEndpoints();
+app.MapHolidayTransferEndpoints();
 
 await AccountantAccountSeeder.SeedFromConfigurationAsync(
     builder.Configuration, app.Services);
