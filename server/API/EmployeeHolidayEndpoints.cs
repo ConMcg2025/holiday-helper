@@ -177,7 +177,7 @@ public static class EmployeeHolidayEndpoints
         app.MapGet("/api/employee/calendar-events", async (
                 ClaimsPrincipal principal,
                 AdminNonWorkingDayService calendarService,
-                HolidayRequestService requestService,
+                DataConnection database,
                 CancellationToken ct) =>
             {
                 if (!Guid.TryParse(
@@ -195,11 +195,27 @@ public static class EmployeeHolidayEndpoints
                     ct
                 );
 
-                var requests = await requestService.GetRequestsAsync(
-                    id,
-                    null,
-                    ct
-                );
+                var employeeEvents = await (
+                    from request in database.GetTable<HolidayRequest>()
+                    join user in database.GetTable<AppUser>()
+                        on request.EmployeeUserId equals user.Id
+                    where request.Status == HolidayRequestStatuses.Approved ||
+                          (request.EmployeeUserId == id &&
+                           request.Status == HolidayRequestStatuses.Pending)
+                    select new
+                    {
+                        id = request.Id.ToString(),
+                        startDate = request.StartDate,
+                        endDate = request.EndDate,
+                        title = "Holiday",
+                        type = request.Status == HolidayRequestStatuses.Approved
+                            ? "approved"
+                            : "pending",
+                        employeeName = request.EmployeeUserId == id
+                            ? (string?)null
+                            : user.FullName
+                    }
+                ).ToListAsync(ct);
 
                 var companyEvents = companyDays.Select(day => new
                 {
@@ -210,22 +226,6 @@ public static class EmployeeHolidayEndpoints
                     type = "company-holiday",
                     employeeName = (string?)null
                 });
-
-                var employeeEvents = requests
-                    .Where(request =>
-                        request.Status == "Approved" ||
-                        request.Status == "Pending")
-                    .Select(request => new
-                    {
-                        id = request.Id.ToString(),
-                        startDate = request.StartDate,
-                        endDate = request.EndDate,
-                        title = "Holiday",
-                        type = request.Status == "Approved"
-                            ? "approved"
-                            : "pending",
-                        employeeName = (string?)null
-                    });
 
                 var events = companyEvents
                     .Concat(employeeEvents)
