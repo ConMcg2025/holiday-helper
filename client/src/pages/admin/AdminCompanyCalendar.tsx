@@ -130,7 +130,7 @@ function AdminCompanyCalendar() {
             setSuccess(
                 isEditing
                     ? "Calendar entry updated successfully"
-                    : "Calendar entry added successfully:("
+                    : "Calendar entry added successfully"
             );
 
             resetForm();
@@ -284,9 +284,7 @@ function AdminCompanyCalendar() {
                     </label>
 
                     <p className="muted-text">
-                        New calendar entries must be future weekdays.
-                        Existing entries are managed through versioned
-                        database records
+                        New calendar entries must be set to a future date
                     </p>
 
                     <div className="admin-form-actions">
@@ -325,15 +323,6 @@ function AdminCompanyCalendar() {
                             {holidays.length} calendar entries
                         </h3>
                     </div>
-
-                    <button
-                        type="button"
-                        className="admin-secondary-button"
-                        onClick={() => void loadHolidays()}
-                        disabled={loading}
-                    >
-                        Refresh list
-                    </button>
                 </div>
 
                 {loading ? (
