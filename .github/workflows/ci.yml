@@ -4,13 +4,16 @@ on:
   push:
     branches:
       - master
-
   pull_request:
     branches:
       - master
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
 
@@ -44,10 +47,81 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Setup .NET
+      - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
+      - name: Restore dependencies
+        run: dotnet restore holiday-helper.slnx
+
       - name: Build backend
-        run: dotnet build server/API/API.csproj --configuration Release
+        run: dotnet build holiday-helper.slnx --configuration Release --no-restore
+
+
+  # Unit tests
+  unit-tests:
+    name: Run Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore server/Service.UnitTests/Service.UnitTests.csproj
+
+      - name: Run unit tests
+        run: >
+          dotnet test server/Service.UnitTests/Service.UnitTests.csproj
+          --configuration Release
+          --logger "trx;LogFileName=unit-test-results.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: unit-test-results
+          path: TestResults/
+          if-no-files-found: ignore
+          retention-days: 7
+
+
+  # Integration tests (opt-in for now tho)
+  integration-tests:
+    name: Run Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore server/Service.IntegrationTests/Service.IntegrationTests.csproj
+
+      - name: Run integration tests
+        run: >
+          dotnet test server/Service.IntegrationTests/Service.IntegrationTests.csproj
+          --configuration Release
+          --logger "trx;LogFileName=integration-test-results.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: integration-test-results
+          path: TestResults/
+          if-no-files-found: ignore
+          retention-days: 7
