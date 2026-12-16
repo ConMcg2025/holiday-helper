@@ -26,21 +26,24 @@ public static class HolidayAccrualCalculator
             while (day < nextMonth)
             {
                 var rule = rules.Where(x => x.EffectiveFrom <= day).MaxBy(x => x.EffectiveFrom)
-                    ?? throw new InvalidOperationException($"No holiday rule applies on {day:yyyy-MM-dd}.");
+                           ?? throw new InvalidOperationException($"No holiday rule applies on {day:yyyy-MM-dd}.");
                 var schedule = schedules.Where(x => x.EffectiveFrom <= day).MaxBy(x => x.EffectiveFrom)
-                    ?? throw new InvalidOperationException($"No working schedule applies on {day:yyyy-MM-dd}.");
+                               ?? throw new InvalidOperationException(
+                                   $"No working schedule applies on {day:yyyy-MM-dd}.");
                 if (!weeklyHours.TryGetValue(schedule.Id, out var hours) || hours <= 0)
                     throw new InvalidOperationException("Working schedule has no positive weekly hours.");
                 var end = nextMonth;
                 foreach (var date in rules.Select(x => x.EffectiveFrom).Concat(schedules.Select(x => x.EffectiveFrom)))
-                    if (date > day && date < end) end = date;
+                    if (date > day && date < end)
+                        end = date;
                 var start = new DateOnly(day.Year, rule.Weeks1To5EarningStartMonth, 1);
                 if (start > day) start = start.AddYears(-1);
                 var earningEnd = start.AddYears(1).AddDays(-1);
                 var usageEnd = start.AddMonths(rule.Weeks1To5UsageMonths).AddDays(-1);
                 if (periods.TryGetValue(start, out var period) && period != (earningEnd, usageEnd) ||
                     periods.Any(x => x.Key != start && x.Key <= earningEnd && x.Value.End >= start))
-                    throw new InvalidOperationException("Overlapping or changed earning periods require a transition policy.");
+                    throw new InvalidOperationException(
+                        "Overlapping or changed earning periods require a transition policy.");
                 periods[start] = (earningEnd, usageEnd);
                 var dailyRate = rule.Weeks1To5DaysPerMonth / employedDays;
                 if (!fullMonth) dailyRate = Math.Min(0.07m, dailyRate);
@@ -53,8 +56,10 @@ public static class HolidayAccrualCalculator
                     result.Add(new(end.AddDays(-1), start, earningEnd, usageEnd, rule.Id, schedule.Id, rounded));
                 day = end;
             }
+
             month = nextMonth;
         }
+
         return result;
     }
 
@@ -78,14 +83,16 @@ public static class HolidayAccrualCalculator
             while (day < nextMonth)
             {
                 var rule = rules.Where(x => x.EffectiveFrom <= day).MaxBy(x => x.EffectiveFrom)
-                    ?? throw new InvalidOperationException($"No holiday rule applies on {day:yyyy-MM-dd}.");
+                           ?? throw new InvalidOperationException($"No holiday rule applies on {day:yyyy-MM-dd}.");
                 var schedule = schedules.Where(x => x.EffectiveFrom <= day).MaxBy(x => x.EffectiveFrom)
-                    ?? throw new InvalidOperationException($"No working schedule applies on {day:yyyy-MM-dd}.");
+                               ?? throw new InvalidOperationException(
+                                   $"No working schedule applies on {day:yyyy-MM-dd}.");
                 if (!weeklyHours.TryGetValue(schedule.Id, out var hours) || hours <= 0)
                     throw new InvalidOperationException("Working schedule has no positive weekly hours.");
                 var end = nextMonth;
                 foreach (var date in rules.Select(x => x.EffectiveFrom).Concat(schedules.Select(x => x.EffectiveFrom)))
-                    if (date > day && date < end) end = date;
+                    if (date > day && date < end)
+                        end = date;
                 var start = new DateOnly(day.Year, rule.Week6EarningStartMonth, 1);
                 if (start > day) start = start.AddYears(-1);
                 var earningEnd = start.AddYears(1).AddDays(-1);
@@ -93,22 +100,26 @@ public static class HolidayAccrualCalculator
                 var usageEnd = usageStart.AddMonths(rule.Week6UsageMonths).AddDays(-1);
                 if (periods.TryGetValue(start, out var period) && period != (earningEnd, usageStart, usageEnd) ||
                     periods.Any(x => x.Key != start && x.Key <= earningEnd && x.Value.End >= start))
-                    throw new InvalidOperationException("Overlapping or changed earning periods require a transition policy.");
+                    throw new InvalidOperationException(
+                        "Overlapping or changed earning periods require a transition policy.");
                 periods[start] = (earningEnd, usageStart, usageEnd);
                 var raw = rule.Week6Enabled
                     ? rule.Week6HoursPerMonth * hours / rule.FullTimeWeeklyHours
-                      * (end.DayNumber - day.DayNumber) / (nextMonth.DayNumber - month.DayNumber)
+                    * (end.DayNumber - day.DayNumber) / (nextMonth.DayNumber - month.DayNumber)
                     : 0m;
                 var previous = totals.GetValueOrDefault(start);
                 var cumulative = previous + raw;
                 totals[start] = cumulative;
                 var rounded = Round(cumulative) - Round(previous);
                 if (rounded > 0)
-                    result.Add(new(end.AddDays(-1), start, earningEnd, usageStart, usageEnd, rule.Id, schedule.Id, rounded));
+                    result.Add(new(end.AddDays(-1), start, earningEnd, usageStart, usageEnd, rule.Id, schedule.Id,
+                        rounded));
                 day = end;
             }
+
             month = nextMonth;
         }
+
         return result;
     }
 

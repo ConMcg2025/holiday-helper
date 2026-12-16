@@ -91,46 +91,63 @@ function CalendarPage({accountantView = false}: CalendarPageProps) {
     const [summaryListType, setSummaryListType] =
         useState<SummaryEventType | null>(null);
 
-    useEffect(() => {
-        if (!accountantView) return;
 
+    useEffect(() => {
         let cancelled = false;
 
-        async function loadAccountantCalendar() {
+        async function loadCalendar() {
             setCalendarLoading(true);
             setCalendarError("");
 
             try {
-                const [calendarResponse, employeeResponse] =
-                    await Promise.all([
-                        apiRequest("/api/accountant/calendar-events"),
-                        apiRequest("/api/accountant/employees"),
-                    ]);
+                if (accountantView) {
+                    const [calendarResponse, employeeResponse] =
+                        await Promise.all([
+                            apiRequest("/api/accountant/calendar-events"),
+                            apiRequest("/api/accountant/employees"),
+                        ]);
 
-                if (!calendarResponse.ok) {
-                    throw new Error("Could not load company calendar");
-                }
+                    if (!calendarResponse.ok) {
+                        throw new Error("Could not load company calendar.");
+                    }
 
-                if (!employeeResponse.ok) {
-                    throw new Error("Could not load employee information");
-                }
+                    if (!employeeResponse.ok) {
+                        throw new Error("Could not load employees.");
+                    }
 
-                const calendarData: CalendarEvent[] =
-                    await calendarResponse.json();
+                    const calendarData: CalendarEvent[] =
+                        await calendarResponse.json();
 
-                const employeeData: { id: string }[] =
-                    await employeeResponse.json();
+                    const employeeData: { id: string }[] =
+                        await employeeResponse.json();
 
-                if (!cancelled) {
-                    setEvents(calendarData);
-                    setEmployeeCount(employeeData.length);
+                    if (!cancelled) {
+                        setEvents(calendarData);
+                        setEmployeeCount(employeeData.length);
+                    }
+                } else {
+                    const response = await apiRequest(
+                        "/api/employee/calendar-events"
+                    );
+
+                    if (!response.ok) {
+                        throw new Error("Could not load your calendar.");
+                    }
+
+                    const data: CalendarEvent[] =
+                        await response.json();
+
+                    if (!cancelled) {
+                        setEvents(data);
+                        setEmployeeCount(0);
+                    }
                 }
             } catch (error) {
                 if (!cancelled) {
                     setCalendarError(
                         error instanceof Error
                             ? error.message
-                            : "Could not load calendar information"
+                            : "Could not load calendar information."
                     );
                 }
             } finally {
@@ -140,7 +157,7 @@ function CalendarPage({accountantView = false}: CalendarPageProps) {
             }
         }
 
-        void loadAccountantCalendar();
+        void loadCalendar();
 
         return () => {
             cancelled = true;
@@ -310,8 +327,6 @@ function CalendarPage({accountantView = false}: CalendarPageProps) {
 
     return (
         <div className="calendar-page">
-
-            {/* Page introduction */}
             <div className="calendar-intro">
                 <div>
                     <span className="eyebrow">HOLIDAY PLANNER</span>
@@ -654,7 +669,7 @@ function CalendarPage({accountantView = false}: CalendarPageProps) {
 
                                 <span>
                                     <i className="legend-dot approved"/>
-                                    Approved absence
+                                    Approved holiday
                                 </span>
                             </>
                         ) : (

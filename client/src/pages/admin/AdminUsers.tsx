@@ -123,8 +123,8 @@ function AdminUsers() {
             return;
         }
 
-        if (password.length < 12) {
-            setError("Password must contain at least 12 characters");
+        if (password.length < 8) {
+            setError("Password must contain at least 8 characters");
             return;
         }
 
@@ -363,14 +363,6 @@ function AdminUsers() {
                         <p className="eyebrow">ALL ACCOUNTS</p>
                         <h3>{users.length} accounts</h3>
                     </div>
-
-                    <button
-                        className="admin-secondary-button"
-                        onClick={() => void loadUsers()}
-                        disabled={loading}
-                    >
-                        Refresh
-                    </button>
                 </div>
 
                 {loading ? (

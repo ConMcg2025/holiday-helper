@@ -129,7 +129,7 @@ function AccountantDashboard() {
                 <article className="accountant-stat-card">
                     <span>Transfer requests</span>
 
-                    <strong>Noffin yet</strong>
+                    <strong>None</strong>
 
                     <small>
                         Transfer request functionality is not implemented yet
