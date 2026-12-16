@@ -58,6 +58,9 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
             var allocations = await database.GetTable<HolidayRequestAllocation>()
                 .Where(x => batch.Contains(x.EmployeeUserId)).ToListAsync(ct);
 
+            var transfers = await database.GetTable<HolidayTransfer>()
+                .Where(x => batch.Contains(x.EmployeeUserId) && x.Status == "Approved").ToListAsync(ct);
+            var transfersByEmployee = transfers.ToLookup(x => x.EmployeeUserId);
             var profilesById = employees.ToDictionary(x => x.UserId);
             var schedulesByEmployee = schedules.ToLookup(x => x.EmployeeUserId);
             var daysBySchedule = days.ToLookup(x => x.ScheduleId);
@@ -79,7 +82,7 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
                     employeeAccounts, employeeLedger, ct);
                 results.Add(id, await CalculateValidatedAsync(employee, asOf, today, rules, employeeSchedules,
                     employeeDays, employeeAccounts, employeeLedger, requestsByEmployee[id].ToList(),
-                    allocationsByEmployee[id].ToList(), false, true, ct));
+                    allocationsByEmployee[id].ToList(), false, true, ct, transfersByEmployee[id].ToList()));
             }
         }
         await tx.CommitAsync(ct);
@@ -146,25 +149,26 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
         }
         var requests = await database.GetTable<HolidayRequest>().Where(x => x.EmployeeUserId == employeeId).ToListAsync(ct);
         var allocations = await database.GetTable<HolidayRequestAllocation>().Where(x => x.EmployeeUserId == employeeId).ToListAsync(ct);
+        var transfers = await database.GetTable<HolidayTransfer>().Where(x => x.EmployeeUserId == employeeId && x.Status == "Approved").ToListAsync(ct);
         return await CalculateValidatedAsync(employee, asOf, today, rules, schedules, days, accounts, ledger,
-            requests, allocations, holidayDateBasis, persist, ct);
+            requests, allocations, holidayDateBasis, persist, ct, transfers);
     }
 
     private async Task<HolidayBalanceResult> CalculateValidatedAsync(EmployeeProfile employee, DateOnly asOf, DateOnly today,
         List<HolidayRule> rules, List<WorkingSchedule> schedules, List<WorkingScheduleDay> days,
         List<HolidayAccount> accounts, List<HolidayLedgerEntry> ledger, List<HolidayRequest> requests,
-        List<HolidayRequestAllocation> allocations, bool holidayDateBasis, bool persist, CancellationToken ct)
+        List<HolidayRequestAllocation> allocations, bool holidayDateBasis, bool persist, CancellationToken ct, List<HolidayTransfer>? transfers = null)
     {
-        foreach (var request in requests.Where(x => x.Status != HolidayRequestStatuses.Declined))
+        foreach (var request in requests.Where(x => x.Status != HolidayRequestStatuses.Declined && x.Status != HolidayRequestStatuses.Cancelled))
             if (allocations.Where(x => x.RequestId == request.Id).Sum(x => x.Hours) != request.RequestedHours)
                 throw new InvalidOperationException("Holiday request allocations are incomplete.");
-        return await CalculateAsync(employee, asOf, today, rules, schedules, days, accounts, ledger, requests, allocations, holidayDateBasis, persist, ct);
+        return await CalculateAsync(employee, asOf, today, rules, schedules, days, accounts, ledger, requests, allocations, holidayDateBasis, persist, ct, transfers);
     }
 
     internal async Task<HolidayBalanceResult> CalculateAsync(EmployeeProfile employee, DateOnly asOf, DateOnly today,
         List<HolidayRule> rules, List<WorkingSchedule> schedules, List<WorkingScheduleDay> days,
         List<HolidayAccount> accounts, List<HolidayLedgerEntry> ledger, List<HolidayRequest> requests,
-        List<HolidayRequestAllocation> allocations, bool holidayDateBasis, bool persist, CancellationToken ct)
+        List<HolidayRequestAllocation> allocations, bool holidayDateBasis, bool persist, CancellationToken ct, List<HolidayTransfer>? transfers = null)
     {
         var segments = HolidayAccrualCalculator.CalculateOrdinary(employee.EmploymentStartDate, asOf, rules, schedules, days)
             .Select(x => new Segment(HolidayAccountTypes.Weeks1To5, x.EffectiveDate, x.EarningStart, x.EarningEnd, x.EarningStart, x.UsageEnd, x.RuleId, x.ScheduleId, x.Hours))
@@ -194,10 +198,12 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
             // Actual holiday debits occur on the holiday date, never the booking date.
             // Declined requests have no active allocation. Existing historical ledger
             // adjustments are checked rather than silently rewritten.
-            items = items.Where(x => x.Request.Status != HolidayRequestStatuses.Declined).ToList();
+            items = items.Where(x => x.Request.Status != HolidayRequestStatuses.Declined && x.Request.Status != HolidayRequestStatuses.Cancelled).ToList();
+            var movements = (transfers ?? new List<HolidayTransfer>()).Where(t => account != null && t.Status == "Approved" && t.DecidedAtUtc.HasValue && (t.SourceAccountId == account.Id || t.TargetAccountId == account.Id)).ToList();
             var dates = earned.Select(x => AvailableOn(x.Date))
                 .Concat(ordered.Skip(1).Select(x => x.EffectiveFrom))
                 .Concat(items.Select(x => x.Item.HolidayDate))
+                .Concat(movements.Select(t => DateOnly.FromDateTime(t.DecidedAtUtc!.Value)))
                 .Where(x => x <= asOf && x <= usageEnd).Distinct().OrderBy(x => x);
             foreach (var date in dates)
             {
@@ -224,6 +230,13 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
                 {
                     balance -= item.Item.Hours;
                     debits.Add(item.Item.Id, item.Item.Hours);
+                }
+                foreach (var movement in movements.Where(t => DateOnly.FromDateTime(t.DecidedAtUtc!.Value) == date))
+                {
+                    var hours = HolidayBalanceConversionCalculator.Calculate(movement.Hours, weekly[movement.ScheduleId], weekly[ScheduleAt(date).Id]).ConvertedHours;
+                    var signed = movement.SourceAccountId == account!.Id ? -hours : hours;
+                    balance += signed;
+                    adjustment += signed;
                 }
                 adjustment += delta;
                 if (persist && date <= today && account != null)

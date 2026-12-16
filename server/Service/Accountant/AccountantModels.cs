@@ -14,8 +14,10 @@ public static class HolidayRequestStatuses
     public const string Approved = "Approved";
     public const string Declined = "Declined";
 
+    public const string Cancelled = "Cancelled";
+
     public static bool IsKnown(string value) =>
-        value is Pending or Approved or Declined;
+        value is Pending or Approved or Declined or Cancelled;
 }
 
 public static class HolidayAccountTypes

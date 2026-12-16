@@ -90,7 +90,7 @@ public sealed class HolidayRequestService(DataConnection database, HolidayBalanc
             .ToListAsync(ct);
 
         if (requests.Any(x =>
-                x.Status != HolidayRequestStatuses.Declined &&
+                x.Status != HolidayRequestStatuses.Declined && x.Status != HolidayRequestStatuses.Cancelled &&
                 x.StartDate <= endDate &&
                 x.EndDate >= startDate))
             throw new ArgumentException(
@@ -209,7 +209,7 @@ public sealed class HolidayRequestService(DataConnection database, HolidayBalanc
         var calendar = await database.GetTable<NonWorkingDay>()
             .Where(x => x.CalendarDate >= input.StartDate && x.CalendarDate <= input.EndDate).ToListAsync(ct);
         if (requests.Any(x =>
-                x.Status != HolidayRequestStatuses.Declined && x.StartDate <= input.EndDate &&
+                x.Status != HolidayRequestStatuses.Declined && x.Status != HolidayRequestStatuses.Cancelled && x.StartDate <= input.EndDate &&
                 x.EndDate >= input.StartDate))
             throw new ArgumentException("An active holiday request overlaps these dates.");
 
@@ -224,9 +224,10 @@ public sealed class HolidayRequestService(DataConnection database, HolidayBalanc
             HolidayBalanceConversionCalculator.CalculateWeeklyHours(
                 days.Where(x => x.ScheduleId == ScheduleAt(date).Id));
 
+        var transfers = await database.GetTable<HolidayTransfer>().Where(x => x.EmployeeUserId == employeeId && x.Status == "Approved").ToListAsync(ct);
         Task<HolidayBalanceResult> Project(DateOnly date) => balances.CalculateAsync(employee, date, today, rules,
             schedules, days,
-            accounts, new List<HolidayLedgerEntry>(), requests, allocations, true, false, ct);
+            accounts, new List<HolidayLedgerEntry>(), requests, allocations, true, false, ct, transfers);
 
         var request = new HolidayRequest
         {
@@ -322,7 +323,7 @@ public sealed class HolidayRequestService(DataConnection database, HolidayBalanc
         }
 
         if (workingDates.Count == 0) throw new ArgumentException("The request contains no working days.");
-        var last = requests.Where(x => x.Status != HolidayRequestStatuses.Declined).Max(x => x.EndDate);
+        var last = requests.Where(x => x.Status != HolidayRequestStatuses.Declined && x.Status != HolidayRequestStatuses.Cancelled).Max(x => x.EndDate);
         var through = new DateOnly(last.Year, 8, 31);
         if (through < last) through = through.AddYears(1);
         var checkpoints = new List<HolidayDebtCheckpoint>();

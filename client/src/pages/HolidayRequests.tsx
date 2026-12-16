@@ -1,3 +1,5 @@
+import TransferPanel from "../components/TransferPanel";
+import CancellationPanel from "../components/CancellationPanel";
 import {useCallback, useEffect, useState} from "react";
 import {apiRequest} from "../api";
 
@@ -41,6 +43,7 @@ function statusClass(status: string) {
     switch (status) {
         case "Approved":
             return "approved-pill";
+        case "Cancelled":
         case "Declined":
             return "declined-pill";
         default:
@@ -433,6 +436,9 @@ function HolidayRequests() {
                     your registered working schedule
                 </p>
             </section>
+
+            <CancellationPanel holidays={requests} onChanged={loadRequests}/>
+            <TransferPanel onChanged={loadRequests}/>
 
             <section className="accountant-panel">
                 <div className="accountant-panel-heading">
