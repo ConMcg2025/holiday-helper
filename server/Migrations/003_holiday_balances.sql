@@ -1,62 +1,82 @@
-BEGIN;
-LOCK TABLE public.schema_migrations IN EXCLUSIVE MODE;
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = 2)
-       OR EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = 3) THEN
-        RAISE EXCEPTION 'Migration 003 requires version 002 and must not already be applied';
-    END IF;
-END $$;
-
-CREATE TABLE public.holiday_accounts (
-    id uuid PRIMARY KEY,
-    employee_user_id uuid NOT NULL REFERENCES public.employee_profiles(user_id),
-    account_type varchar(30) NOT NULL CHECK (account_type IN ('Weeks1To5', 'Week6')),
-    earning_start date NOT NULL,
-    earning_end date NOT NULL,
-    usage_start date NOT NULL,
-    usage_end date NOT NULL,
-    rule_id uuid NOT NULL REFERENCES public.holiday_rules(id),
-    UNIQUE (employee_user_id, account_type, earning_start),
-    UNIQUE (id, employee_user_id, account_type),
-    CHECK (earning_end >= earning_start AND usage_end >= usage_start)
+-- 003: Holiday accounts, ledger entries and request allocations.
+CREATE TABLE dbo.holiday_accounts
+(
+    id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_holiday_accounts PRIMARY KEY,
+    employee_user_id UNIQUEIDENTIFIER NOT NULL,
+    account_type VARCHAR(20) NOT NULL,
+    earning_start DATE NOT NULL,
+    earning_end DATE NOT NULL,
+    usage_start DATE NOT NULL,
+    usage_end DATE NOT NULL,
+    rule_id UNIQUEIDENTIFIER NOT NULL,
+    CONSTRAINT FK_holiday_accounts_employee_profiles
+        FOREIGN KEY (employee_user_id) REFERENCES dbo.employee_profiles(user_id),
+    CONSTRAINT FK_holiday_accounts_holiday_rules
+        FOREIGN KEY (rule_id) REFERENCES dbo.holiday_rules(id),
+    CONSTRAINT UQ_holiday_accounts_employee_account_earning
+        UNIQUE (employee_user_id, account_type, earning_start),
+    CONSTRAINT UQ_holiday_accounts_id_employee_account
+        UNIQUE (id, employee_user_id, account_type),
+    CONSTRAINT CK_holiday_accounts_account_type
+        CHECK (account_type IN ('Weeks1To5', 'Week6')),
+    CONSTRAINT CK_holiday_accounts_dates
+        CHECK (earning_end >= earning_start AND usage_end >= usage_start)
 );
 
-CREATE TABLE public.holiday_ledger_entries (
-    id uuid PRIMARY KEY,
-    account_id uuid NOT NULL REFERENCES public.holiday_accounts(id),
-    effective_date date NOT NULL,
-    entry_type varchar(30) NOT NULL CHECK (entry_type IN ('Accrual', 'ScheduleAdjustment')),
-    hours numeric(12,2) NOT NULL CHECK (hours <> 0),
-    rule_id uuid NOT NULL REFERENCES public.holiday_rules(id),
-    schedule_id uuid NOT NULL REFERENCES public.working_schedules(id),
-    created_at_utc timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (account_id, effective_date, entry_type),
-    CHECK (entry_type <> 'Accrual' OR hours > 0)
+CREATE TABLE dbo.holiday_ledger_entries
+(
+    id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_holiday_ledger_entries PRIMARY KEY,
+    account_id UNIQUEIDENTIFIER NOT NULL,
+    effective_date DATE NOT NULL,
+    entry_type VARCHAR(30) NOT NULL,
+    hours NUMERIC(12,2) NOT NULL,
+    rule_id UNIQUEIDENTIFIER NOT NULL,
+    schedule_id UNIQUEIDENTIFIER NOT NULL,
+    created_at_utc DATETIME2(7) NOT NULL
+        CONSTRAINT DF_holiday_ledger_entries_created_at_utc DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_holiday_ledger_entries_account
+        FOREIGN KEY (account_id) REFERENCES dbo.holiday_accounts(id),
+    CONSTRAINT FK_holiday_ledger_entries_rule
+        FOREIGN KEY (rule_id) REFERENCES dbo.holiday_rules(id),
+    CONSTRAINT FK_holiday_ledger_entries_schedule
+        FOREIGN KEY (schedule_id) REFERENCES dbo.working_schedules(id),
+    CONSTRAINT UQ_holiday_ledger_entries_account_date_type
+        UNIQUE (account_id, effective_date, entry_type),
+    CONSTRAINT CK_holiday_ledger_entries_type
+        CHECK (entry_type IN ('Accrual', 'ScheduleAdjustment')),
+    CONSTRAINT CK_holiday_ledger_entries_hours CHECK (hours <> 0),
+    CONSTRAINT CK_holiday_ledger_entries_accrual CHECK (entry_type <> 'Accrual' OR hours > 0)
 );
 
-ALTER TABLE public.holiday_requests ADD CONSTRAINT uq_holiday_request_employee_account
+ALTER TABLE dbo.holiday_requests
+    ADD CONSTRAINT uq_holiday_request_employee_account
     UNIQUE (id, employee_user_id, account_type);
-CREATE TABLE public.holiday_request_allocations (
-    id uuid PRIMARY KEY,
-    request_id uuid NOT NULL,
-    account_id uuid NOT NULL,
-    employee_user_id uuid NOT NULL,
-    account_type varchar(30) NOT NULL,
-    holiday_date date NOT NULL,
-    hours numeric(12,2) NOT NULL CHECK (hours > 0),
-    schedule_id uuid NOT NULL REFERENCES public.working_schedules(id),
-    rule_id uuid NOT NULL REFERENCES public.holiday_rules(id),
-    FOREIGN KEY (request_id, employee_user_id, account_type)
-        REFERENCES public.holiday_requests(id, employee_user_id, account_type),
-    FOREIGN KEY (account_id, employee_user_id, account_type)
-        REFERENCES public.holiday_accounts(id, employee_user_id, account_type),
-    UNIQUE (request_id, account_id, holiday_date)
-);
-CREATE INDEX ix_holiday_allocations_account ON public.holiday_request_allocations(account_id, holiday_date);
 
-ALTER TABLE public.holiday_accounts OWNER TO team;
-ALTER TABLE public.holiday_ledger_entries OWNER TO team;
-ALTER TABLE public.holiday_request_allocations OWNER TO team;
-INSERT INTO public.schema_migrations (version) VALUES (3);
-COMMIT;
+CREATE TABLE dbo.holiday_request_allocations
+(
+    id UNIQUEIDENTIFIER NOT NULL CONSTRAINT PK_holiday_request_allocations PRIMARY KEY,
+    request_id UNIQUEIDENTIFIER NOT NULL,
+    account_id UNIQUEIDENTIFIER NOT NULL,
+    employee_user_id UNIQUEIDENTIFIER NOT NULL,
+    account_type VARCHAR(20) NOT NULL,
+    holiday_date DATE NOT NULL,
+    hours NUMERIC(12,2) NOT NULL,
+    schedule_id UNIQUEIDENTIFIER NOT NULL,
+    rule_id UNIQUEIDENTIFIER NOT NULL,
+    CONSTRAINT FK_holiday_request_allocations_schedule
+        FOREIGN KEY (schedule_id) REFERENCES dbo.working_schedules(id),
+    CONSTRAINT FK_holiday_request_allocations_rule
+        FOREIGN KEY (rule_id) REFERENCES dbo.holiday_rules(id),
+    CONSTRAINT FK_holiday_request_allocations_request
+        FOREIGN KEY (request_id, employee_user_id, account_type)
+        REFERENCES dbo.holiday_requests(id, employee_user_id, account_type),
+    CONSTRAINT FK_holiday_request_allocations_account
+        FOREIGN KEY (account_id, employee_user_id, account_type)
+        REFERENCES dbo.holiday_accounts(id, employee_user_id, account_type),
+    CONSTRAINT UQ_holiday_request_allocations_request_account_date
+        UNIQUE (request_id, account_id, holiday_date),
+    CONSTRAINT CK_holiday_request_allocations_hours CHECK (hours > 0)
+);
+
+CREATE INDEX ix_holiday_allocations_account
+    ON dbo.holiday_request_allocations(account_id, holiday_date);

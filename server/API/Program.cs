@@ -281,7 +281,7 @@ accountant.MapGet("/calendar-events", async (
             false,
             ct
         );
-        
+
         var requests = await service.GetRequestsAsync(null, ct);
 
         var companyEvents = companyDays.Select(day => new
