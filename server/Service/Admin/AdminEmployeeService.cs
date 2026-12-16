@@ -79,10 +79,12 @@ public sealed class AdminEmployeeService(DataConnection database, IPasswordHashe
         return new EmployeeDetails(user.Id, email, name, department, role, request.EmploymentStartDate);
     }
 
+
     public async Task<EmployeeDetails?> UpdateAsync(Guid id, UpdateEmployeeRequest request, CancellationToken ct)
     {
         var (email, name) = ValidateIdentity(request.Email, request.FullName);
         using var transaction = await database.BeginTransactionAsync(ct);
+
         await database.ExecuteAsync(
             """
             DECLARE @lockResult int;
@@ -96,14 +98,26 @@ public sealed class AdminEmployeeService(DataConnection database, IPasswordHashe
                 THROW 51000, 'Could not acquire the AppUsers lock.', 1;
             """,
             ct);
+
         var employee = await GetAsync(id, ct);
         if (employee is null) return null;
+
         await EnsureEmailAvailable(email, id, ct);
-        await database.GetTable<AppUser>().Where(x => x.Id == id && x.Role == UserRoles.Employee)
-            .Set(x => x.Email, email).Set(x => x.FullName, name).UpdateAsync(ct);
+
+        var affectedRows = await database.GetTable<AppUser>()
+            .Where(x => x.Id == id && x.Role == UserRoles.Employee)
+            .Set(x => x.Email, email)
+            .Set(x => x.FullName, name)
+            .UpdateAsync(ct);
+
+        if (affectedRows != 1)
+            return null;
+
         await transaction.CommitAsync(ct);
+
         return employee with { Email = email, FullName = name };
     }
+
 
     public async Task<IReadOnlyList<WorkingScheduleDetails>?> GetSchedulesAsync(Guid id, CancellationToken ct)
     {

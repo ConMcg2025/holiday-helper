@@ -1,11 +1,9 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using API;
 using Infrastructure.Entities;
 using LinqToDB;
 using LinqToDB.Data;
-using LinqToDB.Async;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
@@ -266,6 +264,35 @@ accountant.MapGet("/employees/{employeeId:guid}/working-schedules",
     .WithName("GetAccountantEmployeeSchedules")
     .WithSummary("Retrieve an employee's working schedule history");
 
+// Accountants may create new schedule periods for employees
+// We reuse the admin service so validation and persistence rules stay consistent
+accountant.MapPost("/employees/{employeeId:guid}/working-schedules", async (
+        Guid employeeId,
+        CreateWorkingScheduleRequest request,
+        AdminEmployeeService service,
+        CancellationToken ct) =>
+    {
+        try
+        {
+            var schedule = await service.AddScheduleAsync(employeeId, request, ct);
+            return schedule is null
+                ? Results.NotFound()
+                : Results.Created(
+                    $"/api/accountant/employees/{employeeId}/working-schedules",
+                    schedule);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { message = ex.Message });
+        }
+        catch (EmployeeConflictException ex)
+        {
+            return Results.Conflict(new { message = ex.Message });
+        }
+    })
+    .WithName("CreateAccountantEmployeeWorkingSchedule")
+    .WithSummary("Create a new working schedule period for an employee.");
+
 accountant.MapGet("/calendar-events", async (
         AccountantService service,
         AdminNonWorkingDayService calendarService,
@@ -281,7 +308,7 @@ accountant.MapGet("/calendar-events", async (
             false,
             ct
         );
-        
+
         var requests = await service.GetRequestsAsync(null, ct);
 
         var companyEvents = companyDays.Select(day => new
