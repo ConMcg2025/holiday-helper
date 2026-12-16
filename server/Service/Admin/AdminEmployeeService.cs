@@ -79,7 +79,6 @@ public sealed class AdminEmployeeService(DataConnection database, IPasswordHashe
         return new EmployeeDetails(user.Id, email, name, department, role, request.EmploymentStartDate);
     }
 
-
     public async Task<EmployeeDetails?> UpdateAsync(Guid id, UpdateEmployeeRequest request, CancellationToken ct)
     {
         var (email, name) = ValidateIdentity(request.Email, request.FullName);

@@ -376,7 +376,8 @@ function AccountantEmployees() {
                         <div>
                             <p className="eyebrow">NEW SCHEDULE PERIOD</p>
                             <h3>Change working hours — {scheduleEmployee.fullName}</h3>
-                            <p className="muted-text">This creates a new schedule period and preserves previous schedule history.</p>
+                            <p className="muted-text">This creates a new schedule period and preserves previous schedule
+                                history.</p>
                         </div>
                     </div>
 
@@ -404,7 +405,10 @@ function AccountantEmployees() {
                                             type="time"
                                             value={scheduleDays[index]!.from}
                                             onChange={event => setScheduleDays(current =>
-                                                current.map((item, i) => i === index ? {...item, from: event.target.value} : item)
+                                                current.map((item, i) => i === index ? {
+                                                    ...item,
+                                                    from: event.target.value
+                                                } : item)
                                             )}
                                         />
                                     </label>
@@ -414,7 +418,10 @@ function AccountantEmployees() {
                                             type="time"
                                             value={scheduleDays[index]!.to}
                                             onChange={event => setScheduleDays(current =>
-                                                current.map((item, i) => i === index ? {...item, to: event.target.value} : item)
+                                                current.map((item, i) => i === index ? {
+                                                    ...item,
+                                                    to: event.target.value
+                                                } : item)
                                             )}
                                         />
                                     </label>
@@ -424,16 +431,17 @@ function AccountantEmployees() {
 
                         <p className="schedule-total">
                             Weekly hours: <strong>{scheduleDays.reduce((total, day) =>
-                                day.from && day.to && timeToMinutes(day.to) > timeToMinutes(day.from)
-                                    ? total + (timeToMinutes(day.to) - timeToMinutes(day.from)) / 60
-                                    : total, 0).toFixed(2)} h</strong>
+                            day.from && day.to && timeToMinutes(day.to) > timeToMinutes(day.from)
+                                ? total + (timeToMinutes(day.to) - timeToMinutes(day.from)) / 60
+                                : total, 0).toFixed(2)} h</strong>
                         </p>
 
                         <div className="admin-form-actions">
                             <button type="submit" className="admin-primary-button" disabled={scheduleSaving}>
                                 {scheduleSaving ? "Saving..." : "Save schedule"}
                             </button>
-                            <button type="button" className="admin-secondary-button" onClick={() => setScheduleEmployee(null)} disabled={scheduleSaving}>
+                            <button type="button" className="admin-secondary-button"
+                                    onClick={() => setScheduleEmployee(null)} disabled={scheduleSaving}>
                                 Cancel
                             </button>
                         </div>
