@@ -67,11 +67,6 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
     {
         var employee = await database.GetTable<EmployeeProfile>().FirstOrDefaultAsync(x => x.UserId == employeeId, ct);
         if (employee is null) return null;
-        if (persist)
-        {
-            await accrual.AccrueOrdinaryCoreAsync(employeeId, today, ct);
-            await accrual.AccrueWeek6CoreAsync(employeeId, today, ct);
-        }
         var rules = await database.GetTable<HolidayRule>().ToListAsync(ct);
         var schedules = await database.GetTable<WorkingSchedule>().Where(x => x.EmployeeUserId == employeeId).ToListAsync(ct);
         var days = await (from d in database.GetTable<WorkingScheduleDay>()
@@ -81,6 +76,12 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
         var ledger = await (from e in database.GetTable<HolidayLedgerEntry>()
                             join a in database.GetTable<HolidayAccount>() on e.AccountId equals a.Id
                             where a.EmployeeUserId == employeeId select e).ToListAsync(ct);
+        // Reuse the transaction's loaded data for both accrual types and balance calculation.
+        if (persist)
+        {
+            await accrual.PersistOrdinaryAsync(employee, today, rules, schedules, days, accounts, ledger, ct);
+            await accrual.PersistWeek6Async(employee, today, rules, schedules, days, accounts, ledger, ct);
+        }
         var requests = await database.GetTable<HolidayRequest>().Where(x => x.EmployeeUserId == employeeId).ToListAsync(ct);
         var allocations = await database.GetTable<HolidayRequestAllocation>().Where(x => x.EmployeeUserId == employeeId).ToListAsync(ct);
         foreach (var request in requests.Where(x => x.Status != HolidayRequestStatuses.Declined))

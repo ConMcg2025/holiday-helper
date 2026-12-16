@@ -40,13 +40,24 @@ public sealed class HolidayAccrualService(DataConnection database)
         var days = await (from d in database.GetTable<WorkingScheduleDay>()
                           join s in database.GetTable<WorkingSchedule>() on d.ScheduleId equals s.Id
                           where s.EmployeeUserId == employeeId select d).ToListAsync(ct);
-        var segments = HolidayAccrualCalculator.CalculateOrdinary(employee.EmploymentStartDate, asOf, rules, schedules, days);
         var accounts = await database.GetTable<HolidayAccount>()
             .Where(x => x.EmployeeUserId == employeeId && x.AccountType == HolidayAccountTypes.Weeks1To5).ToListAsync(ct);
         var entries = await (from e in database.GetTable<HolidayLedgerEntry>()
                              join a in database.GetTable<HolidayAccount>() on e.AccountId equals a.Id
                              where a.EmployeeUserId == employeeId && a.AccountType == HolidayAccountTypes.Weeks1To5 && e.EntryType == "Accrual"
                              select e).ToListAsync(ct);
+        return await PersistOrdinaryAsync(employee, asOf, rules, schedules, days, accounts, entries, ct);
+    }
+
+    internal async Task<OrdinaryAccrualResult> PersistOrdinaryAsync(EmployeeProfile employee, DateOnly asOf,
+        List<HolidayRule> rules, List<WorkingSchedule> schedules, List<WorkingScheduleDay> days,
+        List<HolidayAccount> allAccounts, List<HolidayLedgerEntry> allEntries, CancellationToken ct)
+    {
+        var employeeId = employee.UserId;
+        var segments = HolidayAccrualCalculator.CalculateOrdinary(employee.EmploymentStartDate, asOf, rules, schedules, days);
+        var accounts = allAccounts.Where(x => x.AccountType == HolidayAccountTypes.Weeks1To5).ToList();
+        var accountIds = accounts.Select(x => x.Id).ToHashSet();
+        var entries = allEntries.Where(x => accountIds.Contains(x.AccountId) && x.EntryType == "Accrual").ToList();
         var accountsCreated = 0;
         var entriesCreated = 0;
         decimal hoursAdded = 0;
@@ -65,6 +76,7 @@ public sealed class HolidayAccrualService(DataConnection database)
                 };
                 await database.InsertAsync(account, token: ct);
                 accounts.Add(account);
+                allAccounts.Add(account);
                 accountsCreated++;
             }
             if (account.EarningEnd != segment.EarningEnd || account.UsageEnd != segment.UsageEnd || account.UsageStart != segment.EarningStart)
@@ -83,6 +95,8 @@ public sealed class HolidayAccrualService(DataConnection database)
                 ScheduleId = segment.ScheduleId, CreatedAtUtc = DateTime.UtcNow
             };
             await database.InsertAsync(entry, token: ct);
+            entries.Add(entry);
+            allEntries.Add(entry);
             entriesCreated++;
             hoursAdded += entry.Hours;
         }
@@ -121,13 +135,24 @@ public sealed class HolidayAccrualService(DataConnection database)
         var days = await (from d in database.GetTable<WorkingScheduleDay>()
                           join s in database.GetTable<WorkingSchedule>() on d.ScheduleId equals s.Id
                           where s.EmployeeUserId == employeeId select d).ToListAsync(ct);
-        var segments = HolidayAccrualCalculator.CalculateWeek6(employee.EmploymentStartDate, asOf, rules, schedules, days);
         var accounts = await database.GetTable<HolidayAccount>()
             .Where(x => x.EmployeeUserId == employeeId && x.AccountType == HolidayAccountTypes.Week6).ToListAsync(ct);
         var entries = await (from e in database.GetTable<HolidayLedgerEntry>()
                              join a in database.GetTable<HolidayAccount>() on e.AccountId equals a.Id
                              where a.EmployeeUserId == employeeId && a.AccountType == HolidayAccountTypes.Week6 && e.EntryType == "Accrual"
                              select e).ToListAsync(ct);
+        return await PersistWeek6Async(employee, asOf, rules, schedules, days, accounts, entries, ct);
+    }
+
+    internal async Task<Week6AccrualResult> PersistWeek6Async(EmployeeProfile employee, DateOnly asOf,
+        List<HolidayRule> rules, List<WorkingSchedule> schedules, List<WorkingScheduleDay> days,
+        List<HolidayAccount> allAccounts, List<HolidayLedgerEntry> allEntries, CancellationToken ct)
+    {
+        var employeeId = employee.UserId;
+        var segments = HolidayAccrualCalculator.CalculateWeek6(employee.EmploymentStartDate, asOf, rules, schedules, days);
+        var accounts = allAccounts.Where(x => x.AccountType == HolidayAccountTypes.Week6).ToList();
+        var accountIds = accounts.Select(x => x.Id).ToHashSet();
+        var entries = allEntries.Where(x => accountIds.Contains(x.AccountId) && x.EntryType == "Accrual").ToList();
         var accountsCreated = 0;
         var entriesCreated = 0;
         decimal hoursAdded = 0;
@@ -146,6 +171,7 @@ public sealed class HolidayAccrualService(DataConnection database)
                 };
                 await database.InsertAsync(account, token: ct);
                 accounts.Add(account);
+                allAccounts.Add(account);
                 accountsCreated++;
             }
             if (account.EarningEnd != segment.EarningEnd || account.UsageEnd != segment.UsageEnd || account.UsageStart != segment.UsageStart)
@@ -164,6 +190,8 @@ public sealed class HolidayAccrualService(DataConnection database)
                 ScheduleId = segment.ScheduleId, CreatedAtUtc = DateTime.UtcNow
             };
             await database.InsertAsync(entry, token: ct);
+            entries.Add(entry);
+            allEntries.Add(entry);
             entriesCreated++;
             hoursAdded += entry.Hours;
         }
