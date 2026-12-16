@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useState} from "react";
+import {useCallback, useEffect, useMemo, useState, type FormEvent} from "react";
 import {apiRequest} from "../../api";
 
 type Employee = {
@@ -49,6 +49,11 @@ const weekdayNames = [
 
 function formatTime(value: string) {
     return value.substring(0, 5);
+}
+
+function timeToMinutes(value: string) {
+    const [hours, minutes] = value.split(":").map(Number);
+    return hours! * 60 + minutes!;
 }
 
 function formatSchedule(schedule: WorkingSchedule | null) {
@@ -114,6 +119,15 @@ function AccountantEmployees() {
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    const [scheduleEmployee, setScheduleEmployee] = useState<EmployeeWithSchedule | null>(null);
+    const [scheduleEffectiveFrom, setScheduleEffectiveFrom] = useState("");
+    const [scheduleDays, setScheduleDays] = useState(
+        Array.from({length: 5}, () => ({from: "", to: ""}))
+    );
+    const [scheduleSaving, setScheduleSaving] = useState(false);
+    const [scheduleError, setScheduleError] = useState("");
+    const [scheduleSuccess, setScheduleSuccess] = useState("");
 
     const loadEmployees = useCallback(async () => {
         setLoading(true);
@@ -254,6 +268,83 @@ function AccountantEmployees() {
         employee => !employee.department
     );
 
+    function openScheduleEditor(employee: EmployeeWithSchedule) {
+        setScheduleEmployee(employee);
+        setScheduleEffectiveFrom("");
+        setScheduleDays(Array.from({length: 5}, () => ({from: "", to: ""})));
+        setScheduleError("");
+        setScheduleSuccess("");
+    }
+
+    async function saveEmployeeSchedule(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!scheduleEmployee) return;
+
+        setScheduleError("");
+        setScheduleSuccess("");
+
+        if (!scheduleEffectiveFrom) {
+            setScheduleError("Please choose an effective date");
+            return;
+        }
+
+        if (scheduleEffectiveFrom <= new Date().toISOString().slice(0, 10)) {
+            setScheduleError("The new schedule must start in the future");
+            return;
+        }
+
+        const workingDays: WorkingDay[] = [];
+        for (let index = 0; index < 5; index++) {
+            const day = scheduleDays[index]!;
+            if (!day.from && !day.to) continue;
+            if (!day.from || !day.to) {
+                setScheduleError(`Please enter both times for ${weekdayNames[index]}`);
+                return;
+            }
+            if (day.to <= day.from) {
+                setScheduleError(`The end time must be after the start time on ${weekdayNames[index]}`);
+                return;
+            }
+            workingDays.push({
+                weekday: index + 1,
+                startTime: `${day.from}:00`,
+                endTime: `${day.to}:00`
+            });
+        }
+
+        if (workingDays.length === 0) {
+            setScheduleError("Enter at least one working day");
+            return;
+        }
+
+        setScheduleSaving(true);
+        try {
+            const response = await apiRequest(
+                `/api/accountant/employees/${scheduleEmployee.id}/working-schedules`,
+                {
+                    method: "POST",
+                    body: JSON.stringify({
+                        effectiveFrom: scheduleEffectiveFrom,
+                        workingDays
+                    })
+                }
+            );
+
+            if (!response.ok) {
+                const body = await response.json().catch(() => null);
+                throw new Error(body?.message || "Could not save the schedule");
+            }
+
+            setScheduleSuccess(`A new schedule was saved for ${scheduleEmployee.fullName}`);
+            setScheduleEmployee(null);
+            await loadEmployees();
+        } catch (err) {
+            setScheduleError(err instanceof Error ? err.message : "Could not save the schedule");
+        } finally {
+            setScheduleSaving(false);
+        }
+    }
+
     return (
         <div className="accountant-page">
             <div className="accountant-page-heading">
@@ -273,6 +364,81 @@ function AccountantEmployees() {
                 <p className="admin-error" role="alert">
                     {error}
                 </p>
+            )}
+
+            {scheduleSuccess && (
+                <p className="success-message" role="status">{scheduleSuccess}</p>
+            )}
+
+            {scheduleEmployee && (
+                <section className="accountant-panel">
+                    <div className="accountant-panel-heading">
+                        <div>
+                            <p className="eyebrow">NEW SCHEDULE PERIOD</p>
+                            <h3>Change working hours — {scheduleEmployee.fullName}</h3>
+                            <p className="muted-text">This creates a new schedule period and preserves previous schedule history.</p>
+                        </div>
+                    </div>
+
+                    {scheduleError && <p className="admin-error" role="alert">{scheduleError}</p>}
+
+                    <form className="admin-form" onSubmit={saveEmployeeSchedule}>
+                        <label>
+                            Effective from
+                            <input
+                                type="date"
+                                value={scheduleEffectiveFrom}
+                                min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+                                onChange={event => setScheduleEffectiveFrom(event.target.value)}
+                                required
+                            />
+                        </label>
+
+                        <div className="schedule-input-grid">
+                            {weekdayNames.slice(0, 5).map((day, index) => (
+                                <div className="schedule-day-row" key={day}>
+                                    <strong>{day}</strong>
+                                    <label>
+                                        From
+                                        <input
+                                            type="time"
+                                            value={scheduleDays[index]!.from}
+                                            onChange={event => setScheduleDays(current =>
+                                                current.map((item, i) => i === index ? {...item, from: event.target.value} : item)
+                                            )}
+                                        />
+                                    </label>
+                                    <label>
+                                        To
+                                        <input
+                                            type="time"
+                                            value={scheduleDays[index]!.to}
+                                            onChange={event => setScheduleDays(current =>
+                                                current.map((item, i) => i === index ? {...item, to: event.target.value} : item)
+                                            )}
+                                        />
+                                    </label>
+                                </div>
+                            ))}
+                        </div>
+
+                        <p className="schedule-total">
+                            Weekly hours: <strong>{scheduleDays.reduce((total, day) =>
+                                day.from && day.to && timeToMinutes(day.to) > timeToMinutes(day.from)
+                                    ? total + (timeToMinutes(day.to) - timeToMinutes(day.from)) / 60
+                                    : total, 0).toFixed(2)} h</strong>
+                        </p>
+
+                        <div className="admin-form-actions">
+                            <button type="submit" className="admin-primary-button" disabled={scheduleSaving}>
+                                {scheduleSaving ? "Saving..." : "Save schedule"}
+                            </button>
+                            <button type="button" className="admin-secondary-button" onClick={() => setScheduleEmployee(null)} disabled={scheduleSaving}>
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                </section>
             )}
 
             <div className="employee-tabs" role="tablist">
@@ -362,6 +528,7 @@ function AccountantEmployees() {
                                 <th>Working schedule</th>
                                 <th>Weekly hours</th>
                                 <th>Employment start</th>
+                                <th>Actions</th>
                             </tr>
                             </thead>
 
@@ -386,12 +553,21 @@ function AccountantEmployees() {
                                     </td>
 
                                     <td>{employee.employmentStartDate}</td>
+                                    <td>
+                                        <button
+                                            type="button"
+                                            className="admin-secondary-button"
+                                            onClick={() => openScheduleEditor(employee)}
+                                        >
+                                            Edit schedule
+                                        </button>
+                                    </td>
                                 </tr>
                             ))}
 
                             {filteredEmployees.length === 0 && (
                                 <tr>
-                                    <td colSpan={5}>
+                                    <td colSpan={6}>
                                         No employees match your filters
                                     </td>
                                 </tr>
