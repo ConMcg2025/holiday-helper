@@ -1,0 +1,17 @@
+**
+!client/
+!client/**
+!server/
+!server/**
+**/node_modules
+**/dist
+**/bin
+**/obj
+**/.git
+**/.idea
+**/.env
+**/.env.*
+**/secrets.json
+**/appsettings.*.json
+server/Service.UnitTests/
+server/Service.IntegrationTests/

@@ -1,4 +1,7 @@
-const API_BASE_URL = "http://localhost:5039";
+export const API_BASE_URL =
+    window.location.hostname === "localhost" && window.location.port === "3000" && process.env.NODE_ENV !== "production"
+        ? "http://localhost:5039"
+        : "";
 
 export type LoginResponse = {
     accessToken: string;
