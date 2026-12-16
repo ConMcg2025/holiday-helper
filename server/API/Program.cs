@@ -174,17 +174,10 @@ accountant.MapGet("/employees/holiday-balances", async (
 
         var results = new List<object>();
 
-        // Process sequentially because the balance service uses
-        // transactions and a shared scoped SQL connection.
+        var balances = await balanceService.GetManyAsync(employees.Select(employee => employee.Id), today, ct);
         foreach (var employee in employees)
         {
-            var balance = await balanceService.GetAsync(
-                employee.Id,
-                today,
-                ct
-            );
-
-            if (balance is null)
+            if (!balances.TryGetValue(employee.Id, out var balance))
                 continue;
 
             foreach (var account in balance.Accounts)
@@ -281,7 +274,7 @@ accountant.MapGet("/calendar-events", async (
             false,
             ct
         );
-        
+
         var requests = await service.GetRequestsAsync(null, ct);
 
         var companyEvents = companyDays.Select(day => new

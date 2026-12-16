@@ -24,6 +24,68 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
         return result;
     }
 
+    // Load the batch under the same locks and isolation used for individual balances.
+    public async Task<IReadOnlyDictionary<Guid, HolidayBalanceResult>> GetManyAsync(
+        IEnumerable<Guid> employeeIds, DateOnly asOf, CancellationToken ct)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (asOf < today || asOf > today.AddYears(2))
+            throw new ArgumentException("Choose today or a date within the next two years.");
+        var ids = employeeIds.Distinct().ToArray();
+        var results = new Dictionary<Guid, HolidayBalanceResult>();
+        if (ids.Length == 0) return results;
+
+        using var tx = await database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        await LockAsync(ct);
+        var rules = await database.GetTable<HolidayRule>().ToListAsync(ct);
+        // Bound the size of SQL IN predicates without releasing transaction locks.
+        foreach (var batch in ids.Chunk(500))
+        {
+            var employees = await database.GetTable<EmployeeProfile>()
+                .Where(x => batch.Contains(x.UserId)).ToListAsync(ct);
+            var schedules = await database.GetTable<WorkingSchedule>()
+                .Where(x => batch.Contains(x.EmployeeUserId)).ToListAsync(ct);
+            var days = await (from d in database.GetTable<WorkingScheduleDay>()
+                              join s in database.GetTable<WorkingSchedule>() on d.ScheduleId equals s.Id
+                              where batch.Contains(s.EmployeeUserId) select d).ToListAsync(ct);
+            var accounts = await database.GetTable<HolidayAccount>()
+                .Where(x => batch.Contains(x.EmployeeUserId)).ToListAsync(ct);
+            var ledger = await (from e in database.GetTable<HolidayLedgerEntry>()
+                                join a in database.GetTable<HolidayAccount>() on e.AccountId equals a.Id
+                                where batch.Contains(a.EmployeeUserId) select e).ToListAsync(ct);
+            var requests = await database.GetTable<HolidayRequest>()
+                .Where(x => batch.Contains(x.EmployeeUserId)).ToListAsync(ct);
+            var allocations = await database.GetTable<HolidayRequestAllocation>()
+                .Where(x => batch.Contains(x.EmployeeUserId)).ToListAsync(ct);
+
+            var profilesById = employees.ToDictionary(x => x.UserId);
+            var schedulesByEmployee = schedules.ToLookup(x => x.EmployeeUserId);
+            var daysBySchedule = days.ToLookup(x => x.ScheduleId);
+            var accountsByEmployee = accounts.ToLookup(x => x.EmployeeUserId);
+            var ledgerByAccount = ledger.ToLookup(x => x.AccountId);
+            var requestsByEmployee = requests.ToLookup(x => x.EmployeeUserId);
+            var allocationsByEmployee = allocations.ToLookup(x => x.EmployeeUserId);
+            foreach (var id in batch)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!profilesById.TryGetValue(id, out var employee)) continue;
+                var employeeSchedules = schedulesByEmployee[id].ToList();
+                var employeeDays = employeeSchedules.SelectMany(x => daysBySchedule[x.Id]).ToList();
+                var employeeAccounts = accountsByEmployee[id].ToList();
+                var employeeLedger = employeeAccounts.SelectMany(x => ledgerByAccount[x.Id]).ToList();
+                await accrual.PersistOrdinaryAsync(employee, today, rules, employeeSchedules, employeeDays,
+                    employeeAccounts, employeeLedger, ct);
+                await accrual.PersistWeek6Async(employee, today, rules, employeeSchedules, employeeDays,
+                    employeeAccounts, employeeLedger, ct);
+                results.Add(id, await CalculateValidatedAsync(employee, asOf, today, rules, employeeSchedules,
+                    employeeDays, employeeAccounts, employeeLedger, requestsByEmployee[id].ToList(),
+                    allocationsByEmployee[id].ToList(), false, true, ct));
+            }
+        }
+        await tx.CommitAsync(ct);
+        return results;
+    }
+
     internal async Task LockAsync(CancellationToken ct)
     {
         foreach (var resource in new[]
@@ -84,6 +146,15 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
         }
         var requests = await database.GetTable<HolidayRequest>().Where(x => x.EmployeeUserId == employeeId).ToListAsync(ct);
         var allocations = await database.GetTable<HolidayRequestAllocation>().Where(x => x.EmployeeUserId == employeeId).ToListAsync(ct);
+        return await CalculateValidatedAsync(employee, asOf, today, rules, schedules, days, accounts, ledger,
+            requests, allocations, holidayDateBasis, persist, ct);
+    }
+
+    private async Task<HolidayBalanceResult> CalculateValidatedAsync(EmployeeProfile employee, DateOnly asOf, DateOnly today,
+        List<HolidayRule> rules, List<WorkingSchedule> schedules, List<WorkingScheduleDay> days,
+        List<HolidayAccount> accounts, List<HolidayLedgerEntry> ledger, List<HolidayRequest> requests,
+        List<HolidayRequestAllocation> allocations, bool holidayDateBasis, bool persist, CancellationToken ct)
+    {
         foreach (var request in requests.Where(x => x.Status != HolidayRequestStatuses.Declined))
             if (allocations.Where(x => x.RequestId == request.Id).Sum(x => x.Hours) != request.RequestedHours)
                 throw new InvalidOperationException("Holiday request allocations are incomplete.");
