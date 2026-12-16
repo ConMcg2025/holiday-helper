@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {useNavigate} from "react-router";
 import windBanner from "../assets/logos/bewind-cover.jpeg";
-import {saveAuth, type LoginResponse} from "../api";
+import {API_BASE_URL, saveAuth, type LoginResponse} from "../api";
 function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -15,7 +15,7 @@ function LoginPage() {
         setIsLoading(true);
 
         try {
-            const response = await fetch("http://localhost:5039/api/auth/login", {
+            const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -143,4 +143,3 @@ function LoginPage() {
     );
 }
 export default LoginPage;
-

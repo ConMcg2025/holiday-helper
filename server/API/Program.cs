@@ -100,10 +100,14 @@ if (app.Environment.IsDevelopment())
 }
 
 
-if (!app.Environment.IsDevelopment())
+// Fly terminates HTTPS at its edge; local non-container hosting retains redirection.
+if (!app.Environment.IsDevelopment() &&
+    !builder.Configuration.GetValue<bool>("Deployment:BehindHttpsProxy"))
 {
     app.UseHttpsRedirection();
 }
+
+app.UseStaticFiles();
 
 app.UseCors("Frontend");
 app.UseAuthentication();
@@ -410,6 +414,10 @@ app.MapAdminNonWorkingDayEndpoints();
 app.MapEmployeeHolidayEndpoints();
 app.MapHolidayCancellationEndpoints();
 app.MapHolidayTransferEndpoints();
+
+// Keep unknown API routes as 404s instead of returning the React application.
+app.MapFallback("/api/{*path}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
 
 await AccountantAccountSeeder.SeedFromConfigurationAsync(
     builder.Configuration, app.Services);
