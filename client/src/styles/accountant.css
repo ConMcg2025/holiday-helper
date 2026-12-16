@@ -1,0 +1,386 @@
+/* ACCOUNTANT WORKSPACE */
+.accountant-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.accountant-intro, .accountant-page-heading, .accountant-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.accountant-intro h2, .accountant-page-heading h2 {
+  margin: 5px 0 7px;
+  font-family: 'Manrope', sans-serif;
+  font-size: 25px;
+}
+
+.muted-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.accountant-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.accountant-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.accountant-stat-card > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.accountant-stat-card strong {
+  color: var(--navy);
+  font-family: 'Manrope', sans-serif;
+  font-size: 30px;
+}
+
+.accountant-stat-card small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.warning-stat strong {
+  color: #a66a32;
+}
+
+.accountant-panel {
+  padding: 22px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.accountant-panel-heading {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.accountant-panel-heading h3 {
+  margin: 4px 0 0;
+  font-family: 'Manrope', sans-serif;
+  font-size: 17px;
+}
+
+.text-link {
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.accountant-action-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.accountant-action-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.accountant-action-row > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.accountant-action-row strong {
+  font-size: 13px;
+}
+
+.accountant-action-row small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+}
+
+.pending-dot {
+  background: #d69a37;
+}
+
+.warning-dot {
+  background: #b96d4c;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pending-pill {
+  color: #95631e;
+  background: #fbf1dd;
+}
+
+.approved-pill {
+  color: #357451;
+  background: #e8f4ed;
+}
+
+.declined-pill {
+  color: #a34c4c;
+  background: #f8eaea;
+}
+
+.accountant-filter-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-button {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: white;
+  color: #5d6c7b;
+  padding: 8px 15px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.filter-button.selected {
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
+}
+
+.accountant-request-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.accountant-request-card {
+  padding: 19px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: white;
+}
+
+.request-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.request-type {
+  color: var(--blue);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
+
+.accountant-request-card h3 {
+  margin: 13px 0 6px;
+  font-family: 'Manrope', sans-serif;
+  font-size: 16px;
+}
+
+.accountant-request-card > p {
+  min-height: 38px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.request-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: #657383;
+  font-size: 11px;
+}
+
+.request-meta strong {
+  color: var(--text);
+}
+
+.request-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.action-button {
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 12px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.approve-button {
+  background: #e8f4ed;
+  color: #357451;
+}
+
+.decline-button {
+  background: #f8eaea;
+  color: #a34c4c;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.accountant-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+
+.accountant-table th {
+  padding: 12px 10px;
+  color: var(--muted);
+  background: #f8fafb;
+  font-size: 10px;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+
+.accountant-table td {
+  padding: 15px 10px;
+  border-bottom: 1px solid var(--border);
+  color: #526171;
+  vertical-align: middle;
+}
+
+.accountant-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.accountant-table td strong, .accountant-table td small {
+  display: block;
+}
+
+.accountant-table td strong {
+  color: var(--text);
+  margin-bottom: 5px;
+}
+
+.accountant-table td small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.accountant-history-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.history-item {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 18px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-item:first-child {
+  padding-top: 0;
+}
+
+.history-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.history-date {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.history-content strong {
+  font-size: 13px;
+}
+
+.history-content p {
+  margin: 6px 0;
+  color: #657383;
+  font-size: 12px;
+}
+
+.history-content small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+@media (max-width: 1000px) {
+  .accountant-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .accountant-request-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .accountant-stat-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .accountant-panel {
+    padding: 15px;
+  }
+
+  .accountant-intro, .accountant-page-heading {
+    flex-direction: column;
+  }
+
+  .history-item {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .accountant-action-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+
+/* --------------------------------
