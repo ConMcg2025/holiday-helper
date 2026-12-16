@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard";
 import HolidayBalance from "./pages/HolidayBalance";
 import HolidayRequests from "./pages/HolidayRequests";
 import CalendarPage from "./pages/CalendarPage";
+import EmployeeProfile from "./pages/EmployeeProfile";
 
 import AccountantLayout from "./components/AccountantLayout";
 import AccountantDashboard from "./pages/accountant/AccountantDashboard";
@@ -40,6 +41,7 @@ function App() {
                     <Route path="/holiday-balance" element={<HolidayBalance/>}/>
                     <Route path="/holiday-requests" element={<HolidayRequests/>}/>
                     <Route path="/calendar" element={<CalendarPage/>}/>
+                    <Route path="/profile" element={<EmployeeProfile/>}/>
                 </Route>
             </Route>
 

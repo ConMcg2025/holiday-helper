@@ -26,13 +26,40 @@ public sealed class HolidayBalanceService(DataConnection database, HolidayAccrua
 
     internal async Task LockAsync(CancellationToken ct)
     {
-        foreach (var resource in new[] { "HolidayRules", "WorkingSchedules", "HolidayAccrual", "NonWorkingDays", "HolidayRequests" })
+        foreach (var resource in new[]
+                 {
+                     "HolidayRules",
+                     "WorkingSchedules",
+                     "HolidayAccrual",
+                     "NonWorkingDays",
+                     "HolidayRequests"
+                 })
+        {
             await database.ExecuteAsync($"""
-                DECLARE @lockResult int;
-                EXEC @lockResult = sys.sp_getapplock @Resource = N'HolidayHelper:{resource}',
-                    @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 15000;
-                IF @lockResult < 0 THROW 51000, 'Could not acquire holiday balance lock.', 1;
-                """, ct);
+                                         DECLARE @lockResult int;
+                                         DECLARE @resource nvarchar(255) =
+                                             N'HolidayHelper:{resource}';
+
+                                         EXEC @lockResult = sys.sp_getapplock
+                                             @Resource = @resource,
+                                             @LockMode = N'Exclusive',
+                                             @LockOwner = N'Transaction',
+                                             @LockTimeout = 15000;
+
+                                         IF @lockResult < 0
+                                         BEGIN
+                                             DECLARE @message nvarchar(2048) =
+                                                 CONCAT(
+                                                     N'Could not acquire holiday balance lock: ',
+                                                     @resource,
+                                                     N'. SQL lock result: ',
+                                                     @lockResult
+                                                 );
+
+                                             THROW 51000, @message, 1;
+                                         END;
+                                         """, ct);
+        }
     }
 
     // Caller owns the transaction and must acquire LockAsync first.

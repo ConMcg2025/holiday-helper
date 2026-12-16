@@ -419,22 +419,13 @@ function AccountantRequests() {
                                         <p>{request.declineComment}</p>
                                     </div>
                                 )}
-
-                            {request.status !== "Pending" && (
-                                <div className="request-decision-info">
-                                    <p>
-                                        Decision date:{" "}
-                                        {formatDateTime(request.decidedAtUtc)}
-                                    </p>
-                                </div>
-                            )}
                         </article>
                     ))}
 
                     {visibleRequests.length === 0 && (
                         <p className="muted-text">
                             {filter === "Transfer"
-                                ? "Transfer requests are not available yet."
+                                ? "Transfer requests are not available yet"
                                 : "No requests in this category"}
                         </p>
                     )}
